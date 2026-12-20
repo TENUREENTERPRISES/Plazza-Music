@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, ChevronDown } from 'lucide-react';
 import type { ProfileTabId, TabId } from './types/plazza';
 import { PROFILE_DATA } from './data/mockData';
@@ -25,7 +25,32 @@ import { StudioPage } from './pages/StudioPage';
 import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  return isDesktop;
+}
+
+function pauseAllVideos() {
+  document.querySelectorAll('video').forEach((v) => {
+    v.pause();
+    v.muted = true;
+  });
+}
+
 export function App() {
+  const isDesktop = useIsDesktop();
   const {
     user,
     currentArtist,
@@ -36,12 +61,28 @@ export function App() {
     connected,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
+
+  // Stop & mute all videos whenever switching tabs/pages or leaving the browser tab
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) pauseAllVideos();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', pauseAllVideos);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', pauseAllVideos);
+    };
+  }, []);
   const [desktopNav, setDesktopNav] = useState<DesktopNavId>('for-you');
   const [profileInitialTab, setProfileInitialTab] =
     useState<ProfileTabId>('content');
   const [desktopSearch, setDesktopSearch] = useState('');
 
   const handleDesktopSelect = (nav: DesktopNavId) => {
+    if (nav !== 'for-you' && nav !== 'following') {
+      pauseAllVideos();
+    }
     setDesktopNav(nav);
     if (nav === 'for-you' || nav === 'following') {
       setActiveTab('discover');
@@ -82,6 +123,9 @@ export function App() {
   };
 
   const handleMobileNavigate = (tab: TabId) => {
+    if (tab !== 'discover') {
+      pauseAllVideos();
+    }
     setActiveTab(tab);
     if (tab === 'discover') {
       setDesktopNav('for-you');
@@ -97,36 +141,37 @@ export function App() {
 
   return (
     <>
-      {/* Mobile App (< 768px) — Exact 1:1 Mobile UI */}
-      <div className="h-[100dvh] w-full md:hidden">
-        <MobileShell>
-          <main className="relative min-h-0 flex-1 overflow-hidden">
-            {activeTab === 'discover' && (
-              <DiscoverPage onNavigate={handleMobileNavigate} />
-            )}
-            {activeTab === 'explore' && (
-              <ExplorePage onNavigate={handleMobileNavigate} />
-            )}
-            {activeTab === 'studio' && (
-              <StudioPage onNavigate={handleMobileNavigate} />
-            )}
-            {activeTab === 'live' && <LivePage />}
-            {activeTab === 'profile' && (
-              <ProfilePage
-                onNavigate={handleMobileNavigate}
-                initialTab={profileInitialTab}
-              />
-            )}
-          </main>
-          <BottomNav
-            activeTab={activeTab}
-            onSelectTab={handleMobileNavigate}
-          />
-        </MobileShell>
-      </div>
-
-      {/* Desktop App (>= 768px) — Exact 1:1 Desktop UI */}
-      <div className="relative hidden h-[100dvh] w-full overflow-hidden bg-[#060607] md:flex">
+      {!isDesktop ? (
+        /* Mobile App (< 768px) — Only mounted on mobile so no hidden desktop video plays */
+        <div className="h-[100dvh] w-full">
+          <MobileShell>
+            <main className="relative min-h-0 flex-1 overflow-hidden">
+              {activeTab === 'discover' && (
+                <DiscoverPage onNavigate={handleMobileNavigate} />
+              )}
+              {activeTab === 'explore' && (
+                <ExplorePage onNavigate={handleMobileNavigate} />
+              )}
+              {activeTab === 'studio' && (
+                <StudioPage onNavigate={handleMobileNavigate} />
+              )}
+              {activeTab === 'live' && <LivePage />}
+              {activeTab === 'profile' && (
+                <ProfilePage
+                  onNavigate={handleMobileNavigate}
+                  initialTab={profileInitialTab}
+                />
+              )}
+            </main>
+            <BottomNav
+              activeTab={activeTab}
+              onSelectTab={handleMobileNavigate}
+            />
+          </MobileShell>
+        </div>
+      ) : (
+        /* Desktop App (>= 768px) — Only mounted on desktop so no hidden mobile video plays */
+        <div className="relative flex h-[100dvh] w-full overflow-hidden bg-[#060607]">
         {/* Ambient Fiery Orange Stage-Light Bokeh Background */}
         <div
           aria-hidden="true"
@@ -276,6 +321,7 @@ export function App() {
           )}
         </main>
       </div>
+      )}
       <AuthModal />
       <UploadVideoModal />
       <EditProfileModal />
