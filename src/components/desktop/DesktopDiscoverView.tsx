@@ -265,27 +265,41 @@ export function DesktopDiscoverView({
   const [progress, setProgress] = useState(28);
 
   // Strictly enforce: ONLY the single currently active video can play audio.
-  // All other videos are immediately paused and muted.
+  // Stop & silence the previous video immediately, then start the new one cleanly.
   useEffect(() => {
     posts.forEach((post, idx) => {
       const video = videoRefs.current[post.id];
       if (!video) return;
-      if (idx === activeIndex && isPlaying) {
-        video.volume = 1;
-        video.muted = isMuted;
-        const p = video.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            video.muted = true;
-            setIsMuted(true);
-            void video.play().catch(() => {});
-          });
-        }
-      } else {
+      if (idx !== activeIndex) {
         video.pause();
         video.muted = true;
+        try {
+          video.currentTime = 0;
+        } catch {
+          // Ignore seek errors before metadata loads
+        }
       }
     });
+
+    const activePost = posts[activeIndex];
+    if (!activePost) return;
+    const activeVideo = videoRefs.current[activePost.id];
+    if (!activeVideo) return;
+
+    if (isPlaying) {
+      activeVideo.volume = 1;
+      activeVideo.muted = isMuted;
+      const p = activeVideo.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          activeVideo.muted = true;
+          setIsMuted(true);
+          void activeVideo.play().catch(() => {});
+        });
+      }
+    } else {
+      activeVideo.pause();
+    }
   }, [activeIndex, isPlaying, isMuted, posts]);
 
   // Pause & mute every video when leaving the feed view (e.g., switching tabs)
