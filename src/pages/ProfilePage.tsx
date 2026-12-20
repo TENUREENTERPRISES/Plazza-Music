@@ -1,0 +1,267 @@
+import { useState } from 'react';
+import {
+  BarChart2,
+  Link2,
+  ListMusic,
+  Play,
+  Settings,
+  Share,
+} from 'lucide-react';
+import {
+  PROFILE_CONTENT_GRID,
+  PROFILE_DATA,
+  PROFILE_PLAYLISTS,
+  PROFILE_RELEASES,
+} from '../data/mockData';
+import type { ProfileTabId, TabId } from '../types/plazza';
+import { PageHeader } from '../components/layout/PageHeader';
+import { ArtistAvatar } from '../components/ui/ArtistAvatar';
+import { VerifiedBadge } from '../components/ui/VerifiedBadge';
+
+interface ProfilePageProps {
+  onNavigate: (tab: TabId) => void;
+}
+
+const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
+  { id: 'content', label: 'Content' },
+  { id: 'releases', label: 'Releases' },
+  { id: 'playlists', label: 'Playlists' },
+  { id: 'liked', label: 'Liked' },
+];
+
+export function ProfilePage({ onNavigate }: ProfilePageProps) {
+  const [activeTab, setActiveTab] = useState<ProfileTabId>('content');
+
+  return (
+    <div className="flex h-full w-full flex-col bg-[#09090B]">
+      <PageHeader
+        title="Profile"
+        rightSlot={
+          <>
+            <button
+              type="button"
+              aria-label="Share profile"
+              className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+            >
+              <Share className="h-[20px] w-[20px]" strokeWidth={1.85} />
+            </button>
+            <button
+              type="button"
+              aria-label="Settings"
+              className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+            >
+              <Settings className="h-[20px] w-[20px]" strokeWidth={1.85} />
+            </button>
+          </>
+        }
+      />
+
+      <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-5">
+        {/* Profile Identity Row */}
+        <div className="flex items-center gap-4 pt-1">
+          <ArtistAvatar
+            src={PROFILE_DATA.avatarUrl}
+            alt={PROFILE_DATA.name}
+            size={80}
+            ring
+          />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h2 className="font-display truncate text-[21px] font-bold leading-tight text-[#F8F8FA]">
+                {PROFILE_DATA.name}
+              </h2>
+              {PROFILE_DATA.verified && (
+                <VerifiedBadge className="h-[16px] w-[16px]" />
+              )}
+            </div>
+            <p className="mt-0.5 text-[13.5px] text-[#B4B4BE]">
+              {PROFILE_DATA.handle}
+            </p>
+          </div>
+        </div>
+
+        {/* 3-Column Stats */}
+        <div className="mt-5 grid grid-cols-3 text-center">
+          <div>
+            <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
+              {PROFILE_DATA.followers}
+            </p>
+            <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Followers</p>
+          </div>
+          <div>
+            <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
+              {PROFILE_DATA.following}
+            </p>
+            <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Following</p>
+          </div>
+          <div>
+            <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
+              {PROFILE_DATA.releases}
+            </p>
+            <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Releases</p>
+          </div>
+        </div>
+
+        {/* Bio */}
+        <div className="mt-4 space-y-0.5 text-[12.5px] leading-[1.45] text-[#E5E5EA]">
+          <p>{PROFILE_DATA.bioLine1}</p>
+          <p className="flex items-center gap-1.5">
+            <span>{PROFILE_DATA.bioLine2}</span>
+            <Link2
+              className="h-3.5 w-3.5 shrink-0 text-[#FF7A1A]"
+              strokeWidth={2.2}
+            />
+          </p>
+        </div>
+
+        {/* Edit Profile + Analytics Row */}
+        <div className="mt-3.5 flex items-center gap-2.5">
+          <button
+            type="button"
+            className="flex-1 rounded-full border border-white/[0.12] bg-[#16161A] py-[9px] text-[13.5px] font-semibold text-[#F8F8FA] transition-colors hover:border-white/25 active:scale-[0.98]"
+          >
+            Edit Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('studio')}
+            aria-label="Open Studio analytics"
+            className="flex h-[39px] w-[44px] shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#16161A] text-[#F8F8FA] transition-colors hover:border-[#FF7A1A]/50 active:scale-95"
+          >
+            <BarChart2 className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* 4 Category Tabs */}
+        <div className="mt-4 flex items-center justify-between gap-1">
+          {PROFILE_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-full px-3.5 py-[6px] text-[12.5px] font-semibold transition-all ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_14px_rgba(255,107,26,0.4)]'
+                    : 'text-[#C8C8D0] hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab Content */}
+        <div className="mt-3.5">
+          {activeTab === 'content' && (
+            <div className="grid grid-cols-3 gap-2">
+              {PROFILE_CONTENT_GRID.map((video) => (
+                <button
+                  key={video.id}
+                  type="button"
+                  onClick={() => onNavigate('discover')}
+                  className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#131317] text-left transition-transform active:scale-[0.97]"
+                >
+                  <img
+                    src={video.thumbnailUrl}
+                    alt={video.title}
+                    style={{ objectPosition: video.objectPosition ?? 'center' }}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(9,9,11,0) 0%, rgba(9,9,11,0.82) 100%)',
+                    }}
+                  />
+                  <div className="absolute bottom-2 left-2 flex items-center gap-1 text-[11.5px] font-semibold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                    <Play className="h-[10px] w-[10px] fill-white" />
+                    <span>{video.views}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'releases' && (
+            <div className="space-y-2.5">
+              {PROFILE_RELEASES.map((release) => (
+                <div
+                  key={release.id}
+                  className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
+                >
+                  <img
+                    src={release.coverUrl}
+                    alt={release.title}
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold text-white">
+                      {release.title}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#A4A4AE]">
+                      {release.type} · {release.year} · {release.plays} plays
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'playlists' && (
+            <div className="space-y-2.5">
+              {PROFILE_PLAYLISTS.map((playlist) => (
+                <div
+                  key={playlist.id}
+                  className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
+                >
+                  <img
+                    src={playlist.coverUrl}
+                    alt={playlist.title}
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold text-white">
+                      {playlist.title}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#A4A4AE]">
+                      <ListMusic className="h-3.5 w-3.5 text-[#FF7A1A]" />
+                      {playlist.trackCount} tracks
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'liked' && (
+            <div className="grid grid-cols-3 gap-2">
+              {PROFILE_CONTENT_GRID.slice(0, 3).map((video) => (
+                <button
+                  key={video.id}
+                  type="button"
+                  onClick={() => onNavigate('discover')}
+                  className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#131317] text-left"
+                >
+                  <img
+                    src={video.thumbnailUrl}
+                    alt={video.title}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute bottom-2 left-2 flex items-center gap-1 text-[11.5px] font-semibold text-white">
+                    <Play className="h-[10px] w-[10px] fill-white" />
+                    <span>{video.views}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

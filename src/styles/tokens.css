@@ -1,0 +1,43 @@
+:root {
+  /* Core Backgrounds */
+  --bg-obsidian: #09090b;
+  --surface-1: #131317;
+  --surface-2: #1a1a20;
+  --surface-elevated: #222229;
+
+  /* Accent Orange */
+  --accent-orange: #ff6b1a;
+  --accent-orange-bright: #ff822e;
+  --accent-orange-deep: #e55208;
+  --gradient-orange: linear-gradient(135deg, #ff822e 0%, #f25c05 100%);
+  --gradient-warm-card: linear-gradient(
+    180deg,
+    rgba(255, 115, 29, 0.14) 0%,
+    rgba(19, 19, 23, 0.96) 100%
+  );
+  --gradient-warm-pill: linear-gradient(
+    135deg,
+    rgba(255, 122, 26, 0.24) 0%,
+    rgba(229, 82, 8, 0.14) 100%
+  );
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-soft: rgba(255, 255, 255, 0.14);
+  --border-warm: rgba(255, 107, 26, 0.45);
+  --border-orange: #ff6b1a;
+
+  /* Glows */
+  --glow-orange: 0 0 18px rgba(255, 107, 26, 0.35);
+  --glow-orange-soft: 0 0 14px rgba(255, 107, 26, 0.22);
+
+  /* Typography */
+  --text-primary: #f8f8fa;
+  --text-secondary: #a4a4ae;
+  --text-muted: #767680;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Status */
+  --live-red: #e5252a;
+}
