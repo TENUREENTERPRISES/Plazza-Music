@@ -9,6 +9,8 @@ import {
   type DesktopNavId,
 } from './components/layout/DesktopSidebar';
 import { DesktopDiscoverView } from './components/desktop/DesktopDiscoverView';
+import { DesktopExploreView } from './components/desktop/DesktopExploreView';
+import { DesktopLiveView } from './components/desktop/DesktopLiveView';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { StudioPage } from './pages/StudioPage';
@@ -190,15 +192,19 @@ export function App() {
               feedMode={desktopNav}
               onOpenProfile={() => handleDesktopSelect('profile')}
             />
+          ) : activeTab === 'explore' ? (
+            <DesktopExploreView
+              searchQuery={desktopSearch}
+              onSearchChange={setDesktopSearch}
+              onNavigate={handleMobileNavigate}
+            />
+          ) : activeTab === 'live' ? (
+            <DesktopLiveView />
           ) : (
             <div className="flex h-[min(840px,92dvh)] w-full max-w-[460px] flex-col overflow-hidden rounded-[26px] border border-white/[0.1] bg-[#09090B]/95 shadow-[0_24px_80px_rgba(0,0,0,0.8),0_0_40px_rgba(255,107,26,0.08)] backdrop-blur-md">
-              {activeTab === 'explore' && (
-                <ExplorePage onNavigate={handleMobileNavigate} />
-              )}
               {activeTab === 'studio' && (
                 <StudioPage onNavigate={handleMobileNavigate} />
               )}
-              {activeTab === 'live' && <LivePage />}
               {activeTab === 'profile' && (
                 <ProfilePage
                   onNavigate={handleMobileNavigate}
