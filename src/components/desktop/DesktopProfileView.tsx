@@ -19,6 +19,7 @@ import type { ProfileTabId, TabId } from '../../types/plazza';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { SectionHeader } from '../ui/SectionHeader';
+import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopProfileViewProps {
   initialTab?: ProfileTabId;
@@ -92,11 +93,62 @@ export function DesktopProfileView({
   sectionMode = 'profile',
   onNavigate,
 }: DesktopProfileViewProps) {
+  const {
+    user,
+    currentArtist,
+    posts: dbPosts,
+    openEditProfile,
+    openUploadVideo,
+    hasInteraction,
+    getInteractionCount,
+  } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
+
+  const isSignedIn = Boolean(user);
+  const myUploadedPosts = isSignedIn
+    ? dbPosts.filter((p) => p.artist_id === user!.id || p.owner_user_id === user!.id)
+    : [];
+
+  const profileView = isSignedIn
+    ? {
+        name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
+        handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
+        verified: currentArtist?.verified ?? false,
+        avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
+        followers: currentArtist?.followers_label || '1',
+        following: String(getInteractionCount('artist', 'follow')),
+        releases: String(myUploadedPosts.length),
+        bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
+        bioLine2: currentArtist?.bio_line_2 || '',
+        linkLabel: currentArtist?.link_label || '',
+      }
+    : PROFILE_DATA;
+
+  const contentGridItems = isSignedIn
+    ? myUploadedPosts.map((p) => ({
+        id: p.id,
+        title: p.title,
+        views: p.views_label,
+        thumbnailUrl: p.media_url,
+        objectPosition: p.object_position || 'center',
+      }))
+    : PROFILE_CONTENT_GRID;
+
+  const likedGridItems = isSignedIn
+    ? dbPosts
+        .filter((p) => hasInteraction('post', p.id, 'like'))
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          views: p.views_label,
+          thumbnailUrl: p.media_url,
+          objectPosition: p.object_position || 'center',
+        }))
+    : PROFILE_CONTENT_GRID;
 
   const allPlaylists = [...PROFILE_PLAYLISTS, ...EXTRA_PLAYLISTS];
   const allSaved = [...PROFILE_RELEASES, ...EXTRA_SAVED];
@@ -137,28 +189,30 @@ export function DesktopProfileView({
           <div className="flex flex-wrap items-center justify-between gap-6 rounded-[22px] border border-white/[0.1] bg-[#131317]/90 p-6 shadow-[0_18px_50px_rgba(0,0,0,0.55)]">
             <div className="flex items-center gap-5">
               <ArtistAvatar
-                src={PROFILE_DATA.avatarUrl}
-                alt={PROFILE_DATA.name}
+                src={profileView.avatarUrl}
+                alt={profileView.name}
                 size={92}
                 ring
               />
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-display text-[26px] font-bold leading-tight text-white">
-                    {PROFILE_DATA.name}
+                    {profileView.name}
                   </h2>
-                  {PROFILE_DATA.verified && (
+                  {profileView.verified && (
                     <VerifiedBadge className="h-[18px] w-[18px]" />
                   )}
                 </div>
-                <p className="text-[14px] text-[#A4A4AE]">{PROFILE_DATA.handle}</p>
+                <p className="text-[14px] text-[#A4A4AE]">{profileView.handle}</p>
                 <p className="mt-2 text-[13px] text-[#E5E5EA]">
-                  {PROFILE_DATA.bioLine1}
+                  {profileView.bioLine1}
                 </p>
-                <p className="flex items-center gap-1.5 text-[13px] text-[#D4D4DC]">
-                  <span>{PROFILE_DATA.bioLine2}</span>
-                  <Link2 className="h-3.5 w-3.5 text-[#FF7A1A]" strokeWidth={2.2} />
-                </p>
+                {(profileView.bioLine2 || profileView.linkLabel) && (
+                  <p className="flex items-center gap-1.5 text-[13px] text-[#D4D4DC]">
+                    <span>{profileView.bioLine2 || profileView.linkLabel}</span>
+                    <Link2 className="h-3.5 w-3.5 text-[#FF7A1A]" strokeWidth={2.2} />
+                  </p>
+                )}
               </div>
             </div>
 
@@ -166,19 +220,19 @@ export function DesktopProfileView({
               <div className="flex items-center gap-8 text-center">
                 <div>
                   <p className="font-display text-[22px] font-bold text-white">
-                    {PROFILE_DATA.followers}
+                    {profileView.followers}
                   </p>
                   <p className="text-[12px] text-[#A4A4AE]">Followers</p>
                 </div>
                 <div>
                   <p className="font-display text-[22px] font-bold text-white">
-                    {PROFILE_DATA.following}
+                    {profileView.following}
                   </p>
                   <p className="text-[12px] text-[#A4A4AE]">Following</p>
                 </div>
                 <div>
                   <p className="font-display text-[22px] font-bold text-white">
-                    {PROFILE_DATA.releases}
+                    {profileView.releases}
                   </p>
                   <p className="text-[12px] text-[#A4A4AE]">Releases</p>
                 </div>
@@ -187,7 +241,8 @@ export function DesktopProfileView({
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  className="rounded-full border border-white/[0.14] bg-[#1A1A20] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-white/30 active:scale-95"
+                  onClick={openEditProfile}
+                  className="rounded-full border border-white/[0.14] bg-[#1A1A20] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-[#FF7A1A]/60 active:scale-95"
                 >
                   Edit Profile
                 </button>
@@ -242,9 +297,26 @@ export function DesktopProfileView({
         {/* Desktop Content Grids */}
         {activeTab === 'content' && (
           <section className="space-y-3">
-            <SectionHeader title="Uploaded Videos" actionLabel="Open Feed" onAction={() => onNavigate('discover')} />
+            <SectionHeader title="Uploaded Videos" actionLabel={isSignedIn ? 'Upload Video' : 'Open Feed'} onAction={() => (isSignedIn ? openUploadVideo() : onNavigate('discover'))} />
+            {contentGridItems.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-14 text-center">
+                <p className="font-display text-[17px] font-semibold text-white">
+                  No uploaded videos yet
+                </p>
+                <p className="mt-1 max-w-[320px] text-[13px] text-[#A4A4AE]">
+                  Share your first music video, acoustic take, or studio session to appear here and on For You.
+                </p>
+                <button
+                  type="button"
+                  onClick={openUploadVideo}
+                  className="mt-4 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
+                >
+                  Upload Your First Video
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-              {PROFILE_CONTENT_GRID.map((video) => (
+              {contentGridItems.map((video) => (
                 <button
                   key={video.id}
                   type="button"
@@ -282,14 +354,32 @@ export function DesktopProfileView({
                 </button>
               ))}
             </div>
+            )}
           </section>
         )}
 
         {activeTab === 'liked' && (
           <section className="space-y-3">
-            <SectionHeader title={`${PROFILE_CONTENT_GRID.length} Liked Videos`} />
+            <SectionHeader title={`${likedGridItems.length} Liked Videos`} />
+            {likedGridItems.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-14 text-center">
+                <p className="font-display text-[17px] font-semibold text-white">
+                  No liked videos yet
+                </p>
+                <p className="mt-1 max-w-[320px] text-[13px] text-[#A4A4AE]">
+                  Tap the heart icon on any video in For You or Following to save it here.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('discover')}
+                  className="mt-4 rounded-full border border-[#FF7A1A]/75 bg-[#FF7A1A]/15 px-5 py-2 text-[13px] font-semibold text-[#FFB076]"
+                >
+                  Explore For You
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-              {PROFILE_CONTENT_GRID.map((video) => (
+              {likedGridItems.map((video) => (
                 <button
                   key={video.id}
                   type="button"
@@ -327,6 +417,7 @@ export function DesktopProfileView({
                 </button>
               ))}
             </div>
+            )}
           </section>
         )}
 

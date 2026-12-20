@@ -17,6 +17,7 @@ import type { ProfileTabId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
 import { VerifiedBadge } from '../components/ui/VerifiedBadge';
+import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface ProfilePageProps {
   onNavigate: (tab: TabId) => void;
@@ -31,11 +32,32 @@ const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
 ];
 
 export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageProps) {
+  const { user, currentArtist, posts: dbPosts, openEditProfile, getInteractionCount } =
+    usePlazzaData();
   const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
+
+  const isSignedIn = Boolean(user);
+  const myPosts = isSignedIn
+    ? dbPosts.filter((p) => p.artist_id === user!.id || p.owner_user_id === user!.id)
+    : [];
+
+  const profileView = isSignedIn
+    ? {
+        name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
+        handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
+        verified: currentArtist?.verified ?? false,
+        avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
+        followers: currentArtist?.followers_label || '1',
+        following: String(getInteractionCount('artist', 'follow')),
+        releases: String(myPosts.length),
+        bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
+        bioLine2: currentArtist?.bio_line_2 || '',
+      }
+    : PROFILE_DATA;
 
   return (
     <div className="flex h-full w-full flex-col bg-[#09090B]">
@@ -65,22 +87,22 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
         {/* Profile Identity Row */}
         <div className="flex items-center gap-4 pt-1">
           <ArtistAvatar
-            src={PROFILE_DATA.avatarUrl}
-            alt={PROFILE_DATA.name}
+            src={profileView.avatarUrl}
+            alt={profileView.name}
             size={80}
             ring
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h2 className="font-display truncate text-[21px] font-bold leading-tight text-[#F8F8FA]">
-                {PROFILE_DATA.name}
+                {profileView.name}
               </h2>
-              {PROFILE_DATA.verified && (
+              {profileView.verified && (
                 <VerifiedBadge className="h-[16px] w-[16px]" />
               )}
             </div>
             <p className="mt-0.5 text-[13.5px] text-[#B4B4BE]">
-              {PROFILE_DATA.handle}
+              {profileView.handle}
             </p>
           </div>
         </div>
@@ -89,19 +111,19 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
         <div className="mt-5 grid grid-cols-3 text-center">
           <div>
             <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
-              {PROFILE_DATA.followers}
+              {profileView.followers}
             </p>
             <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Followers</p>
           </div>
           <div>
             <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
-              {PROFILE_DATA.following}
+              {profileView.following}
             </p>
             <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Following</p>
           </div>
           <div>
             <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
-              {PROFILE_DATA.releases}
+              {profileView.releases}
             </p>
             <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Releases</p>
           </div>
@@ -109,20 +131,23 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
 
         {/* Bio */}
         <div className="mt-4 space-y-0.5 text-[12.5px] leading-[1.45] text-[#E5E5EA]">
-          <p>{PROFILE_DATA.bioLine1}</p>
-          <p className="flex items-center gap-1.5">
-            <span>{PROFILE_DATA.bioLine2}</span>
-            <Link2
-              className="h-3.5 w-3.5 shrink-0 text-[#FF7A1A]"
-              strokeWidth={2.2}
-            />
-          </p>
+          <p>{profileView.bioLine1}</p>
+          {profileView.bioLine2 && (
+            <p className="flex items-center gap-1.5">
+              <span>{profileView.bioLine2}</span>
+              <Link2
+                className="h-3.5 w-3.5 shrink-0 text-[#FF7A1A]"
+                strokeWidth={2.2}
+              />
+            </p>
+          )}
         </div>
 
         {/* Edit Profile + Analytics Row */}
         <div className="mt-3.5 flex items-center gap-2.5">
           <button
             type="button"
+            onClick={openEditProfile}
             className="flex-1 rounded-full border border-white/[0.12] bg-[#16161A] py-[9px] text-[13.5px] font-semibold text-[#F8F8FA] transition-colors hover:border-white/25 active:scale-[0.98]"
           >
             Edit Profile

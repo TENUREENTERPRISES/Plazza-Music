@@ -16,6 +16,7 @@ import { DesktopStudioView } from './components/desktop/DesktopStudioView';
 import { DesktopCommunityPlaylistsView } from './components/desktop/DesktopCommunityPlaylistsView';
 import { AuthModal } from './components/auth/AuthModal';
 import { UploadVideoModal } from './components/studio/UploadVideoModal';
+import { EditProfileModal } from './components/profile/EditProfileModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -24,7 +25,7 @@ import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 
 export function App() {
-  const { user, setAuthModalOpen, connected } = usePlazzaData();
+  const { user, currentArtist, setAuthModalOpen, connected } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
   const [desktopNav, setDesktopNav] = useState<DesktopNavId>('for-you');
   const [profileInitialTab, setProfileInitialTab] =
@@ -177,7 +178,11 @@ export function App() {
               }`}
               title={connected ? 'Connected to Supabase' : 'Connecting...'}
             />
-            <span>{user ? user.email?.split('@')[0] : 'Sign In'}</span>
+            <span>
+              {user
+                ? currentArtist?.display_name || user.email?.split('@')[0]
+                : 'Sign In'}
+            </span>
           </button>
 
           <button
@@ -197,8 +202,8 @@ export function App() {
           >
             <span className="block h-[38px] w-[38px] overflow-hidden rounded-full border border-[#FF7A1A]/75 p-[1.5px] shadow-[0_0_14px_rgba(255,107,26,0.3)]">
               <img
-                src={PROFILE_DATA.avatarUrl}
-                alt={PROFILE_DATA.name}
+                src={currentArtist?.avatar_url || PROFILE_DATA.avatarUrl}
+                alt={currentArtist?.full_name || PROFILE_DATA.name}
                 className="h-full w-full rounded-full object-cover object-top"
               />
             </span>
@@ -244,6 +249,7 @@ export function App() {
       </div>
       <AuthModal />
       <UploadVideoModal />
+      <EditProfileModal />
     </>
   );
 }

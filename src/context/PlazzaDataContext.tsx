@@ -116,6 +116,7 @@ interface PlazzaDataContextValue {
   loading: boolean;
   session: Session | null;
   user: User | null;
+  currentArtist: DbArtist | null;
   artists: DbArtist[];
   posts: DbPost[];
   releases: DbRelease[];
@@ -125,17 +126,34 @@ interface PlazzaDataContextValue {
   setAuthModalOpen: (open: boolean) => void;
   uploadModalOpen: boolean;
   setUploadModalOpen: (open: boolean) => void;
+  editProfileModalOpen: boolean;
+  setEditProfileModalOpen: (open: boolean) => void;
   openUploadVideo: () => void;
+  openEditProfile: () => void;
   ensureArtistProfile: (
     activeUser: User,
     displayName?: string,
     handle?: string,
   ) => Promise<void>;
+  updateArtistProfile: (updates: {
+    display_name?: string;
+    full_name?: string;
+    handle?: string;
+    bio_line_1?: string;
+    bio_line_2?: string;
+    link_label?: string;
+    genre?: string;
+    avatar_url?: string;
+  }) => Promise<void>;
   hasInteraction: (
     entityType: InteractionEntityType,
     entityId: string,
     interactionType: InteractionType,
   ) => boolean;
+  getInteractionCount: (
+    entityType: InteractionEntityType,
+    interactionType: InteractionType,
+  ) => number;
   toggleInteraction: (
     entityType: InteractionEntityType,
     entityId: string,
@@ -161,6 +179,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const didAutoPromptRef = useRef(false);
 
   const [artists, setArtists] = useState<DbArtist[]>([]);
@@ -297,12 +316,63 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     setUploadModalOpen(true);
   }, [session]);
 
+  const openEditProfile = useCallback(() => {
+    if (!session?.user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setEditProfileModalOpen(true);
+  }, [session]);
+
+  const updateArtistProfile = useCallback(
+    async (updates: {
+      display_name?: string;
+      full_name?: string;
+      handle?: string;
+      bio_line_1?: string;
+      bio_line_2?: string;
+      link_label?: string;
+      genre?: string;
+      avatar_url?: string;
+    }) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+      await ensureArtistProfile(session.user);
+      const { error } = await supabase
+        .from('artists')
+        .update(updates)
+        .eq('id', session.user.id);
+      if (error) throw error;
+      await refreshCatalog();
+    },
+    [session, ensureArtistProfile, refreshCatalog],
+  );
+
+  const currentArtist = session?.user
+    ? (artists.find((a) => a.id === session.user.id) ?? null)
+    : null;
+
   const hasInteraction = useCallback(
     (
       entityType: InteractionEntityType,
       entityId: string,
       interactionType: InteractionType,
     ) => interactions.has(makeKey(entityType, entityId, interactionType)),
+    [interactions],
+  );
+
+  const getInteractionCount = useCallback(
+    (entityType: InteractionEntityType, interactionType: InteractionType) => {
+      const prefix = `${entityType}:`;
+      const suffix = `:${interactionType}`;
+      let count = 0;
+      interactions.forEach((key) => {
+        if (key.startsWith(prefix) && key.endsWith(suffix)) count += 1;
+      });
+      return count;
+    },
     [interactions],
   );
 
@@ -359,6 +429,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         loading,
         session,
         user: session?.user ?? null,
+        currentArtist,
         artists,
         posts,
         releases,
@@ -368,9 +439,14 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         setAuthModalOpen,
         uploadModalOpen,
         setUploadModalOpen,
+        editProfileModalOpen,
+        setEditProfileModalOpen,
         openUploadVideo,
+        openEditProfile,
         ensureArtistProfile,
+        updateArtistProfile,
         hasInteraction,
+        getInteractionCount,
         toggleInteraction,
         refreshCatalog,
         signOut,
