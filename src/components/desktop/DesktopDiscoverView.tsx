@@ -257,11 +257,48 @@ export function DesktopDiscoverView({
         ? FOLLOWING_POSTS
         : FOR_YOU_POSTS;
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(28);
+
+  // Strictly enforce: ONLY the single currently active video can play audio.
+  // All other videos are immediately paused and muted.
+  useEffect(() => {
+    posts.forEach((post, idx) => {
+      const video = videoRefs.current[post.id];
+      if (!video) return;
+      if (idx === activeIndex && isPlaying) {
+        video.volume = 1;
+        video.muted = isMuted;
+        const p = video.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            video.muted = true;
+            setIsMuted(true);
+            void video.play().catch(() => {});
+          });
+        }
+      } else {
+        video.pause();
+        video.muted = true;
+      }
+    });
+  }, [activeIndex, isPlaying, isMuted, posts]);
+
+  // Pause & mute every video when leaving the feed view (e.g., switching tabs)
+  useEffect(() => {
+    return () => {
+      Object.values(videoRefs.current).forEach((video) => {
+        if (video) {
+          video.pause();
+          video.muted = true;
+        }
+      });
+    };
+  }, []);
 
   // Reset scroll to top when switching between For You / Following
   useEffect(() => {
@@ -357,26 +394,11 @@ export function DesktopDiscoverView({
                     <>
                       <video
                         src={post.mediaUrl}
-                        autoPlay={isCurrent && isPlaying}
                         loop
-                        muted={isMuted || !isCurrent}
+                        muted={!isCurrent || isMuted}
                         playsInline
                         ref={(el) => {
-                          if (!el) return;
-                          el.volume = 1;
-                          if (isCurrent && isPlaying) {
-                            el.muted = isMuted;
-                            const p = el.play();
-                            if (p && typeof p.catch === 'function') {
-                              p.catch(() => {
-                                el.muted = true;
-                                if (!isMuted) setIsMuted(true);
-                                void el.play().catch(() => {});
-                              });
-                            }
-                          } else {
-                            el.pause();
-                          }
+                          videoRefs.current[post.id] = el;
                         }}
                         className="h-full w-full object-cover object-center"
                       />
