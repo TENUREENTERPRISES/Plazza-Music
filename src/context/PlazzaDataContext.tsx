@@ -22,7 +22,8 @@ export type InteractionType =
   | 'bookmark'
   | 'follow'
   | 'reminder'
-  | 'save';
+  | 'save'
+  | 'share';
 
 export interface DbArtist {
   id: string;
@@ -34,6 +35,7 @@ export interface DbArtist {
   genre: string;
   avatar_url: string;
   followers_label: string;
+  followers_count?: number;
   following_count: number;
   releases_count: number;
   bio_line_1: string;
@@ -56,7 +58,7 @@ export interface DbPost {
   mobile_media_url: string;
   track_title: string;
   duration: string;
-  status: 'published' | 'scheduled' | 'draft';
+  status: 'published' | 'scheduled' | 'draft' | 'private';
   meta_text: string;
   likes_label: string;
   comments_label: string;
@@ -65,6 +67,7 @@ export interface DbPost {
   likes_count?: number;
   comments_count?: number;
   bookmarks_count?: number;
+  shares_count?: number;
   views_label: string;
   object_position: string;
   tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
@@ -137,13 +140,18 @@ interface PlazzaDataContextValue {
   closeComments: () => void;
   viewingArtistId: string | null;
   setViewingArtistId: (artistId: string | null) => void;
+  selectedPostId: string | null;
+  setSelectedPostId: (postId: string | null) => void;
+  hasMorePosts: boolean;
+  loadMorePosts: () => Promise<void>;
   openUploadVideo: (mode?: 'upload' | 'record') => void;
   openEditProfile: () => void;
   deletePost: (postId: string, mediaUrl?: string) => Promise<void>;
   updatePostStatus: (
     postId: string,
-    status: 'published' | 'scheduled' | 'draft',
+    status: 'published' | 'scheduled' | 'draft' | 'private',
   ) => Promise<void>;
+  recordShare: (postId: string) => Promise<void>;
   ensureArtistProfile: (
     activeUser: User,
     displayName?: string,
@@ -197,7 +205,23 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [viewingArtistId, setViewingArtistId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [hasMorePosts, setHasMorePosts] = useState(false);
   const didAutoPromptRef = useRef(false);
+
+  const PAGE_SIZE = 20;
+
+  const dedupePosts = (rows: DbPost[]) => {
+    const seen = new Set<string>();
+    const out: DbPost[] = [];
+    for (const r of rows) {
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        out.push(r);
+      }
+    }
+    return out;
+  };
 
   const [artists, setArtists] = useState<DbArtist[]>([]);
   const [posts, setPosts] = useState<DbPost[]>([]);
@@ -215,7 +239,8 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
             .from('posts')
             .select('*')
             .order('sort_order', { ascending: true })
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: false })
+            .range(0, PAGE_SIZE - 1),
           supabase.from('releases').select('*').order('sort_order'),
           supabase.from('live_events').select('*').order('sort_order'),
           supabase.from('playlists').select('*').order('sort_order'),
@@ -228,8 +253,10 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         !liveRes.error &&
         !playlistsRes.error
       ) {
+        const fetchedPosts = dedupePosts((postsRes.data as DbPost[]) ?? []);
         setArtists((artistsRes.data as DbArtist[]) ?? []);
-        setPosts((postsRes.data as DbPost[]) ?? []);
+        setPosts(fetchedPosts);
+        setHasMorePosts(fetchedPosts.length >= PAGE_SIZE);
         setReleases((releasesRes.data as DbRelease[]) ?? []);
         setLiveEvents((liveRes.data as DbLiveEvent[]) ?? []);
         setPlaylists((playlistsRes.data as DbPlaylist[]) ?? []);
@@ -241,6 +268,24 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, []);
+
+  const loadMorePosts = useCallback(async () => {
+    if (!hasMorePosts) return;
+    const from = posts.length;
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await supabase
+      .from('posts')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (!error && data) {
+      const incoming = data as DbPost[];
+      setPosts((prev) => dedupePosts([...prev, ...incoming]));
+      setHasMorePosts(incoming.length >= PAGE_SIZE);
+    }
+  }, [hasMorePosts, posts.length]);
 
   const ensureArtistProfile = useCallback(
     async (activeUser: User, displayName?: string, handle?: string) => {
@@ -393,7 +438,10 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   );
 
   const updatePostStatus = useCallback(
-    async (postId: string, status: 'published' | 'scheduled' | 'draft') => {
+    async (
+      postId: string,
+      status: 'published' | 'scheduled' | 'draft' | 'private',
+    ) => {
       if (!session?.user) {
         setAuthModalOpen(true);
         return;
@@ -403,7 +451,9 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
           ? 'Live on For You'
           : status === 'scheduled'
             ? 'Scheduled · Soon'
-            : 'Draft · Saved';
+            : status === 'private'
+              ? 'Private · Only you'
+              : 'Draft · Saved';
       const { error } = await supabase
         .from('posts')
         .update({ status, meta_text: metaText })
@@ -413,6 +463,39 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       await refreshCatalog();
     },
     [session, refreshCatalog],
+  );
+
+  const recordShare = useCallback(
+    async (postId: string) => {
+      const shareUrl = `${window.location.origin}/?post=${encodeURIComponent(postId)}`;
+      void navigator.clipboard?.writeText(shareUrl).catch(() => {});
+
+      if (!session?.user) return;
+      const key = makeKey('post', postId, 'share');
+      if (interactions.has(key)) return;
+
+      setInteractions((prev) => {
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId ? { ...p, shares_count: (p.shares_count ?? 0) + 1 } : p,
+        ),
+      );
+
+      await supabase.from('user_interactions').upsert(
+        {
+          user_id: session.user.id,
+          entity_type: 'post',
+          entity_id: postId,
+          interaction_type: 'share',
+        },
+        { onConflict: 'user_id,entity_type,entity_id,interaction_type', ignoreDuplicates: true },
+      );
+    },
+    [interactions, session],
   );
 
   const openEditProfile = useCallback(() => {
@@ -494,6 +577,15 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // Prevent self-follow
+      if (
+        entityType === 'artist' &&
+        interactionType === 'follow' &&
+        entityId === session.user.id
+      ) {
+        return;
+      }
+
       const key = makeKey(entityType, entityId, interactionType);
       const currentlyOn = interactions.has(key);
       const delta = currentlyOn ? -1 : 1;
@@ -506,7 +598,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      // Optimistic live post counter update
+      // Optimistic live counter updates
       if (entityType === 'post') {
         setPosts((prev) =>
           prev.map((p) => {
@@ -523,6 +615,24 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
             return p;
           }),
         );
+      } else if (entityType === 'artist' && interactionType === 'follow') {
+        setArtists((prev) =>
+          prev.map((a) => {
+            if (a.id === entityId) {
+              return {
+                ...a,
+                followers_count: Math.max(0, (a.followers_count ?? 0) + delta),
+              };
+            }
+            if (a.id === session.user.id) {
+              return {
+                ...a,
+                following_count: Math.max(0, (a.following_count ?? 0) + delta),
+              };
+            }
+            return a;
+          }),
+        );
       }
 
       if (currentlyOn) {
@@ -534,12 +644,18 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
           .eq('entity_id', entityId)
           .eq('interaction_type', interactionType);
       } else {
-        await supabase.from('user_interactions').insert({
-          user_id: session.user.id,
-          entity_type: entityType,
-          entity_id: entityId,
-          interaction_type: interactionType,
-        });
+        await supabase.from('user_interactions').upsert(
+          {
+            user_id: session.user.id,
+            entity_type: entityType,
+            entity_id: entityId,
+            interaction_type: interactionType,
+          },
+          {
+            onConflict: 'user_id,entity_type,entity_id,interaction_type',
+            ignoreDuplicates: true,
+          },
+        );
       }
     },
     [interactions, session],
@@ -574,10 +690,15 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         closeComments,
         viewingArtistId,
         setViewingArtistId,
+        selectedPostId,
+        setSelectedPostId,
+        hasMorePosts,
+        loadMorePosts,
         openUploadVideo,
         openEditProfile,
         deletePost,
         updatePostStatus,
+        recordShare,
         ensureArtistProfile,
         updateArtistProfile,
         hasInteraction,

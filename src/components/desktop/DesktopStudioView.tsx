@@ -12,6 +12,7 @@ import { STUDIO_CONTENT_ITEMS, STUDIO_DRAFTS } from '../../data/mockData';
 import type { StudioTabId, TabId } from '../../types/plazza';
 import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { SectionHeader } from '../ui/SectionHeader';
+import { MediaThumb } from '../ui/MediaThumb';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopStudioViewProps {
@@ -49,7 +50,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
     }));
 
   const liveDrafts = dbPosts
-    .filter((p) => p.status === 'draft')
+    .filter((p) => p.status === 'draft' || p.status === 'private')
     .map((p) => ({
       id: p.id,
       title: p.title,
@@ -195,8 +196,8 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                     key={item.id}
                     className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95 transition-colors hover:border-white/20"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden">
-                      <img
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
+                      <MediaThumb
                         src={item.thumbnailUrl}
                         alt={item.title}
                         className="h-full w-full object-cover"
@@ -245,8 +246,8 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                     key={item.id}
                     className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden">
-                      <img
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
+                      <MediaThumb
                         src={item.thumbnailUrl}
                         alt={item.title}
                         className="h-full w-full object-cover"
@@ -274,8 +275,8 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                     key={draft.id}
                     className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden">
-                      <img
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-black">
+                      <MediaThumb
                         src={draft.thumbnailUrl}
                         alt={draft.title}
                         className="h-full w-full object-cover"

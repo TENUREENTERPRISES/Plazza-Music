@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   ChevronLeft,
   ChevronRight,
   Compass,
   Flame,
-  ListMusic,
+  Music2,
   Pause,
   Play,
   Search,
@@ -22,14 +22,23 @@ import {
 import type { ExploreCategoryId, TabId } from '../../types/plazza';
 import { SectionHeader } from '../ui/SectionHeader';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
-import { usePlazzaData } from '../../context/PlazzaDataContext';
+import { MediaThumb } from '../ui/MediaThumb';
+import { supabase } from '../../lib/supabase';
+import {
+  usePlazzaData,
+  type DbArtist,
+  type DbPost,
+} from '../../context/PlazzaDataContext';
 
 interface DesktopExploreViewProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onNavigate: (tab: TabId) => void;
   onOpenArtist: (artistId: string) => void;
+  onOpenPost: (postId: string) => void;
 }
+
+type SearchFilterTab = 'all' | 'videos' | 'artists' | 'songs';
 
 const CATEGORIES: {
   id: ExploreCategoryId;
@@ -42,16 +51,24 @@ const CATEGORIES: {
   { id: 'anticipated', label: 'Anticipated', icon: Calendar },
 ];
 
+const SEARCH_TABS: { id: SearchFilterTab; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'videos', label: 'Videos' },
+  { id: 'artists', label: 'Artists' },
+  { id: 'songs', label: 'Songs' },
+];
+
 export function DesktopExploreView({
   searchQuery,
   onSearchChange,
   onNavigate,
   onOpenArtist,
+  onOpenPost,
 }: DesktopExploreViewProps) {
   const {
+    user,
     artists: dbArtists,
     posts: dbPosts,
-    playlists: dbPlaylists,
     hasInteraction,
     toggleInteraction,
   } = usePlazzaData();
@@ -60,71 +77,166 @@ export function DesktopExploreView({
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [isPlayingFeatured, setIsPlayingFeatured] = useState(false);
   const [selectedGenre, setSelectedGenre] = useState('Pop');
+  const [searchTab, setSearchTab] = useState<SearchFilterTab>('all');
+
+  // Remote live search results from Supabase so brand-new accounts/videos always appear
+  const [remoteArtists, setRemoteArtists] = useState<DbArtist[]>([]);
+  const [remotePosts, setRemotePosts] = useState<DbPost[]>([]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const isSearching = trimmedQuery.length > 0;
 
+  useEffect(() => {
+    if (!trimmedQuery) {
+      setRemoteArtists([]);
+      setRemotePosts([]);
+      return;
+    }
+    const safe = trimmedQuery.replace(/[,%()]/g, '');
+    if (!safe) return;
+
+    const timer = window.setTimeout(() => {
+      void Promise.all([
+        supabase
+          .from('artists')
+          .select('*')
+          .or(
+            `full_name.ilike.%${safe}%,display_name.ilike.%${safe}%,handle.ilike.%${safe}%,genre.ilike.%${safe}%`,
+          )
+          .limit(30),
+        supabase
+          .from('posts')
+          .select('*')
+          .eq('status', 'published')
+          .or(
+            `title.ilike.%${safe}%,track_title.ilike.%${safe}%,subtitle.ilike.%${safe}%,caption_line_1.ilike.%${safe}%,caption_line_2.ilike.%${safe}%`,
+          )
+          .limit(30),
+      ]).then(([aRes, pRes]) => {
+        if (!aRes.error && aRes.data) setRemoteArtists(aRes.data as DbArtist[]);
+        if (!pRes.error && pRes.data) setRemotePosts(pRes.data as DbPost[]);
+      });
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [trimmedQuery]);
+
   const activeFeatured = FEATURED_RELEASES[featuredIndex];
 
-  const allArtists = useMemo(() => {
-    if (dbArtists.length > 0) {
-      return dbArtists.map((a) => ({
-        id: a.id,
-        displayName: a.display_name,
-        fullName: a.full_name,
-        handle: a.handle,
-        genre: a.genre,
-        avatarUrl: a.avatar_url,
-        followers: a.followers_label,
-      }));
+  // Merge catalog artists + live search artists uniquely
+  const mergedArtists = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        id: string;
+        displayName: string;
+        fullName: string;
+        handle: string;
+        genre: string;
+        avatarUrl: string;
+        followers: string;
+      }
+    >();
+    for (const a of [...dbArtists, ...remoteArtists]) {
+      if (!map.has(a.id)) {
+        map.set(a.id, {
+          id: a.id,
+          displayName: a.display_name,
+          fullName: a.full_name,
+          handle: a.handle,
+          genre: a.genre,
+          avatarUrl: a.avatar_url,
+          followers:
+            typeof a.followers_count === 'number' && a.followers_count > 0
+              ? String(a.followers_count)
+              : a.followers_label,
+        });
+      }
     }
-    return TRENDING_ARTISTS.map((a) => ({ ...a, handle: `@${a.id}` }));
-  }, [dbArtists]);
+    if (map.size === 0) {
+      return TRENDING_ARTISTS.map((a) => ({ ...a, handle: `@${a.id}` }));
+    }
+    return Array.from(map.values());
+  }, [dbArtists, remoteArtists]);
+
+  const artistLookup = useMemo(
+    () => new Map(mergedArtists.map((a) => [a.id, a])),
+    [mergedArtists],
+  );
+
+  // Merge catalog posts + live search posts uniquely (published only)
+  const mergedPosts = useMemo(() => {
+    const map = new Map<string, DbPost>();
+    for (const p of [...dbPosts, ...remotePosts]) {
+      if (p.status === 'published' && !map.has(p.id)) {
+        map.set(p.id, p);
+      }
+    }
+    return Array.from(map.values());
+  }, [dbPosts, remotePosts]);
 
   const filteredGenres = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return GENRES;
-    return GENRES.filter((g) => g.toLowerCase().includes(q));
-  }, [searchQuery]);
+    if (!trimmedQuery) return GENRES;
+    return GENRES.filter((g) => g.toLowerCase().includes(trimmedQuery));
+  }, [trimmedQuery]);
 
   const filteredArtists = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return allArtists;
-    return allArtists.filter(
+    if (!trimmedQuery) return mergedArtists;
+    return mergedArtists.filter(
       (a) =>
-        a.displayName.toLowerCase().includes(q) ||
-        a.fullName.toLowerCase().includes(q) ||
-        a.handle.toLowerCase().includes(q) ||
-        a.genre.toLowerCase().includes(q),
+        a.displayName.toLowerCase().includes(trimmedQuery) ||
+        a.fullName.toLowerCase().includes(trimmedQuery) ||
+        a.handle.toLowerCase().includes(trimmedQuery) ||
+        a.genre.toLowerCase().includes(trimmedQuery),
     );
-  }, [searchQuery, allArtists]);
+  }, [trimmedQuery, mergedArtists]);
 
-  const videoCards = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const published = dbPosts.filter((p) => p.status === 'published');
-    const source =
-      published.length > 0
-        ? published.map((p) => ({
-            id: p.id,
-            title: p.title,
-            views: p.views_label,
-            thumbnailUrl: p.media_url,
-            objectPosition: p.object_position || 'center',
-          }))
-        : PROFILE_CONTENT_GRID;
-    if (!q) return source;
-    return source.filter((v) => v.title.toLowerCase().includes(q));
-  }, [dbPosts, searchQuery]);
+  const matchingVideos = useMemo(() => {
+    if (!trimmedQuery) return mergedPosts;
+    return mergedPosts.filter((p) => {
+      const artist = artistLookup.get(p.artist_id);
+      const tagText = Array.isArray(p.tags)
+        ? p.tags.map((t) => t.label).join(' ')
+        : '';
+      return (
+        p.title.toLowerCase().includes(trimmedQuery) ||
+        p.subtitle.toLowerCase().includes(trimmedQuery) ||
+        p.caption_line_1.toLowerCase().includes(trimmedQuery) ||
+        p.caption_line_2.toLowerCase().includes(trimmedQuery) ||
+        p.track_title.toLowerCase().includes(trimmedQuery) ||
+        tagText.toLowerCase().includes(trimmedQuery) ||
+        (artist?.fullName.toLowerCase().includes(trimmedQuery) ?? false) ||
+        (artist?.handle.toLowerCase().includes(trimmedQuery) ?? false) ||
+        (artist?.genre.toLowerCase().includes(trimmedQuery) ?? false)
+      );
+    });
+  }, [mergedPosts, trimmedQuery, artistLookup]);
 
-  const matchingPlaylists = useMemo(() => {
-    if (!trimmedQuery) return [];
-    return dbPlaylists.filter(
-      (pl) =>
-        pl.title.toLowerCase().includes(trimmedQuery) ||
-        pl.curator.toLowerCase().includes(trimmedQuery) ||
-        pl.mood.toLowerCase().includes(trimmedQuery),
-    );
-  }, [dbPlaylists, trimmedQuery]);
+  const matchingSongs = useMemo(() => {
+    if (!trimmedQuery) return mergedPosts;
+    return mergedPosts.filter((p) => {
+      const artist = artistLookup.get(p.artist_id);
+      return (
+        p.track_title.toLowerCase().includes(trimmedQuery) ||
+        p.title.toLowerCase().includes(trimmedQuery) ||
+        (artist?.genre.toLowerCase().includes(trimmedQuery) ?? false) ||
+        (artist?.fullName.toLowerCase().includes(trimmedQuery) ?? false)
+      );
+    });
+  }, [mergedPosts, trimmedQuery, artistLookup]);
+
+  const browseVideoCards = useMemo(() => {
+    if (mergedPosts.length > 0) {
+      return mergedPosts.map((p) => ({
+        id: p.id,
+        title: p.title,
+        views: p.views_label,
+        thumbnailUrl: p.media_url,
+        objectPosition: p.object_position || 'center',
+      }));
+    }
+    return PROFILE_CONTENT_GRID;
+  }, [mergedPosts]);
 
   const cycleFeatured = (delta: number) => {
     setFeaturedIndex(
@@ -132,6 +244,13 @@ export function DesktopExploreView({
     );
     setIsPlayingFeatured(false);
   };
+
+  const showArtists =
+    (searchTab === 'all' || searchTab === 'artists') && filteredArtists.length > 0;
+  const showVideos =
+    (searchTab === 'all' || searchTab === 'videos') && matchingVideos.length > 0;
+  const showSongs =
+    (searchTab === 'all' || searchTab === 'songs') && matchingSongs.length > 0;
 
   return (
     <div className="no-scrollbar h-full w-full overflow-y-auto">
@@ -154,7 +273,7 @@ export function DesktopExploreView({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search accounts, @handles, videos, genres..."
+                placeholder="Search artists, @handles, songs, videos, genres..."
                 className="w-full bg-transparent text-[13.5px] text-white placeholder-[#8E8E98] outline-none"
               />
               {isSearching && (
@@ -195,17 +314,17 @@ export function DesktopExploreView({
           </div>
         </header>
 
-        {/* Instant Live Search Results (shown right at the top when typing) */}
+        {/* Instant Live Search Results with 4 Categories: All / Videos / Artists / Songs */}
         {isSearching && (
-          <section className="space-y-6 rounded-[22px] border border-[#FF7A1A]/35 bg-[#121216]/95 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.55)]">
-            <div className="flex items-center justify-between gap-3">
+          <section className="space-y-5 rounded-[22px] border border-[#FF7A1A]/35 bg-[#121216]/95 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.55)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-[19px] font-bold text-white">
                   Results for &ldquo;{searchQuery.trim()}&rdquo;
                 </h2>
                 <p className="mt-0.5 text-[12px] text-[#A4A4AE]">
-                  {filteredArtists.length} accounts · {videoCards.length} videos ·{' '}
-                  {matchingPlaylists.length} playlists
+                  {matchingVideos.length} videos · {filteredArtists.length} artists ·{' '}
+                  {matchingSongs.length} songs
                 </p>
               </div>
               <button
@@ -217,27 +336,55 @@ export function DesktopExploreView({
               </button>
             </div>
 
-            {filteredArtists.length === 0 &&
-            videoCards.length === 0 &&
-            matchingPlaylists.length === 0 ? (
+            {/* Category Tabs: All | Videos | Artists | Songs */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3">
+              {SEARCH_TABS.map((tab) => {
+                const active = searchTab === tab.id;
+                const count =
+                  tab.id === 'all'
+                    ? filteredArtists.length + matchingVideos.length
+                    : tab.id === 'videos'
+                      ? matchingVideos.length
+                      : tab.id === 'artists'
+                        ? filteredArtists.length
+                        : matchingSongs.length;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSearchTab(tab.id)}
+                    className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-all ${
+                      active
+                        ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_14px_rgba(255,107,26,0.35)]'
+                        : 'border border-white/[0.08] bg-[#18181D] text-[#C8C8D0] hover:text-white'
+                    }`}
+                  >
+                    {tab.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            {!showArtists && !showVideos && !showSongs ? (
               <div className="rounded-2xl border border-dashed border-white/12 py-10 text-center">
                 <p className="text-[14.5px] font-semibold text-white">
                   No matches found
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#A4A4AE]">
-                  Try searching by artist name, @handle, video title, or genre.
+                  Try searching by artist name, @handle, video title, song title, caption, or genre.
                 </p>
               </div>
             ) : (
-              <>
-                {filteredArtists.length > 0 && (
+              <div className="space-y-6">
+                {showArtists && (
                   <div className="space-y-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FF9B4A]">
-                      Accounts ({filteredArtists.length})
+                      Artists ({filteredArtists.length})
                     </p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {filteredArtists.map((artist) => {
                         const isFollowed = hasInteraction('artist', artist.id, 'follow');
+                        const isSelf = Boolean(user && artist.id === user.id);
                         return (
                           <div
                             key={artist.id}
@@ -263,19 +410,21 @@ export function DesktopExploreView({
                                 </p>
                               </div>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void toggleInteraction('artist', artist.id, 'follow')
-                              }
-                              className={`shrink-0 rounded-full px-3.5 py-1 text-[11.5px] font-semibold ${
-                                isFollowed
-                                  ? 'border border-white/20 bg-white/10 text-white'
-                                  : 'bg-[#FF7A1A]/20 text-[#FFB076] hover:bg-[#FF7A1A]/30'
-                              }`}
-                            >
-                              {isFollowed ? 'Following' : 'Follow'}
-                            </button>
+                            {!isSelf && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void toggleInteraction('artist', artist.id, 'follow')
+                                }
+                                className={`shrink-0 rounded-full px-3.5 py-1 text-[11.5px] font-semibold ${
+                                  isFollowed
+                                    ? 'border border-white/20 bg-white/10 text-white'
+                                    : 'bg-[#FF7A1A]/20 text-[#FFB076] hover:bg-[#FF7A1A]/30'
+                                }`}
+                              >
+                                {isFollowed ? 'Following' : 'Follow'}
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -283,79 +432,88 @@ export function DesktopExploreView({
                   </div>
                 )}
 
-                {videoCards.length > 0 && (
+                {showVideos && (
                   <div className="space-y-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FF9B4A]">
-                      Videos ({videoCards.length})
+                      Videos ({matchingVideos.length})
                     </p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {videoCards.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => onNavigate('discover')}
-                          className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left"
-                        >
-                          <img
-                            src={item.thumbnailUrl}
-                            alt={item.title}
-                            style={{ objectPosition: item.objectPosition ?? 'center' }}
-                            className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                          />
-                          <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"
-                          />
-                          <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-between">
-                            <div>
-                              <p className="text-[13.5px] font-semibold text-white">
-                                {item.title}
-                              </p>
-                              <p className="text-[11px] text-[#B4B4BE]">
-                                {item.views} views
-                              </p>
+                      {matchingVideos.map((post) => {
+                        const artist = artistLookup.get(post.artist_id);
+                        return (
+                          <button
+                            key={post.id}
+                            type="button"
+                            onClick={() => onOpenPost(post.id)}
+                            className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left transition-colors hover:border-[#FF7A1A]/45"
+                          >
+                            <MediaThumb
+                              src={post.media_url}
+                              alt={post.title}
+                              style={{ objectPosition: post.object_position || 'center' }}
+                              className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"
+                            />
+                            <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-[13.5px] font-semibold text-white">
+                                  {post.title}
+                                </p>
+                                <p className="truncate text-[11px] text-[#B4B4BE]">
+                                  {artist?.fullName || 'Artist'} · {post.views_label} views
+                                </p>
+                              </div>
+                              <Play className="h-4 w-4 shrink-0 fill-white text-white" />
                             </div>
-                            <Play className="h-4 w-4 fill-white text-white" />
-                          </div>
-                        </button>
-                      ))}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
 
-                {matchingPlaylists.length > 0 && (
+                {showSongs && (
                   <div className="space-y-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FF9B4A]">
-                      Playlists ({matchingPlaylists.length})
+                      Songs ({matchingSongs.length})
                     </p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {matchingPlaylists.map((pl) => (
-                        <button
-                          key={pl.id}
-                          type="button"
-                          onClick={() => onNavigate('discover')}
-                          className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#18181D] p-2.5 text-left hover:border-[#FF7A1A]/45"
-                        >
-                          <img
-                            src={pl.cover_url}
-                            alt={pl.title}
-                            className="h-12 w-12 shrink-0 rounded-xl object-cover"
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-semibold text-white">
-                              {pl.title}
-                            </p>
-                            <p className="flex items-center gap-1 text-[11.5px] text-[#A4A4AE]">
-                              <ListMusic className="h-3 w-3 text-[#FF7A1A]" />
-                              {pl.curator} · {pl.track_count} tracks
-                            </p>
-                          </div>
-                        </button>
-                      ))}
+                      {matchingSongs.map((song) => {
+                        const artist = artistLookup.get(song.artist_id);
+                        return (
+                          <button
+                            key={`song-${song.id}`}
+                            type="button"
+                            onClick={() => onOpenPost(song.id)}
+                            className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#18181D] p-2.5 text-left transition-colors hover:border-[#FF7A1A]/45"
+                          >
+                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-black">
+                              <MediaThumb
+                                src={song.media_url}
+                                alt={song.track_title || song.title}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13.5px] font-semibold text-white">
+                                {song.track_title || song.title}
+                              </p>
+                              <p className="flex items-center gap-1 truncate text-[11.5px] text-[#A4A4AE]">
+                                <Music2 className="h-3 w-3 shrink-0 text-[#FF7A1A]" />
+                                {artist?.fullName || 'Artist'} · {artist?.genre || 'Music'}
+                              </p>
+                            </div>
+                            <Play className="h-4 w-4 shrink-0 fill-white text-white" />
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
-              </>
+              </div>
             )}
           </section>
         )}
@@ -436,7 +594,6 @@ export function DesktopExploreView({
               </div>
             </div>
 
-            {/* Bottom-right pagination dots */}
             <div className="absolute bottom-5 right-6 flex items-center gap-2">
               {FEATURED_RELEASES.map((rel, idx) => (
                 <button
@@ -468,7 +625,10 @@ export function DesktopExploreView({
                 <button
                   key={genre}
                   type="button"
-                  onClick={() => setSelectedGenre(genre)}
+                  onClick={() => {
+                    setSelectedGenre(genre);
+                    if (genre !== 'More') onSearchChange(genre);
+                  }}
                   className={`rounded-full px-5 py-2 text-[13px] font-medium transition-all active:scale-95 ${
                     isSelected
                       ? 'border border-[#FF7A1A] bg-[#FF7A1A]/18 text-white shadow-[0_0_14px_rgba(255,107,26,0.28)]'
@@ -490,8 +650,9 @@ export function DesktopExploreView({
             onAction={() => onNavigate('profile')}
           />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {filteredArtists.map((artist) => {
+            {mergedArtists.map((artist) => {
               const isFollowed = hasInteraction('artist', artist.id, 'follow');
+              const isSelf = Boolean(user && artist.id === user.id);
               return (
                 <div
                   key={artist.id}
@@ -514,17 +675,19 @@ export function DesktopExploreView({
                   <p className="mt-0.5 text-[12px] text-[#A4A4AE]">
                     {artist.handle} · {artist.genre}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => void toggleInteraction('artist', artist.id, 'follow')}
-                    className={`mt-3.5 rounded-full px-4 py-1.5 text-[12px] font-semibold transition-all active:scale-95 ${
-                      isFollowed
-                        ? 'border border-white/20 bg-white/10 text-white'
-                        : 'border border-[#FF7A1A]/80 bg-[#FF7A1A]/15 text-[#FFB076] hover:bg-[#FF7A1A]/25'
-                    }`}
-                  >
-                    {isFollowed ? 'Following' : 'Follow'}
-                  </button>
+                  {!isSelf && (
+                    <button
+                      type="button"
+                      onClick={() => void toggleInteraction('artist', artist.id, 'follow')}
+                      className={`mt-3.5 rounded-full px-4 py-1.5 text-[12px] font-semibold transition-all active:scale-95 ${
+                        isFollowed
+                          ? 'border border-white/20 bg-white/10 text-white'
+                          : 'border border-[#FF7A1A]/80 bg-[#FF7A1A]/15 text-[#FFB076] hover:bg-[#FF7A1A]/25'
+                      }`}
+                    >
+                      {isFollowed ? 'Following' : 'Follow'}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -534,19 +697,19 @@ export function DesktopExploreView({
         {/* Trending Videos — 3-Column Desktop Grid */}
         <section className="space-y-3">
           <SectionHeader
-            title={searchQuery.trim() ? `Matching Videos (${videoCards.length})` : 'Trending Music Videos'}
+            title="Trending Music Videos"
             actionLabel="Open Feed"
             onAction={() => onNavigate('discover')}
           />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-            {videoCards.map((item) => (
+            {browseVideoCards.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onNavigate('discover')}
+                onClick={() => onOpenPost(item.id)}
                 className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left transition-all hover:border-[#FF7A1A]/45"
               >
-                <img
+                <MediaThumb
                   src={item.thumbnailUrl}
                   alt={item.title}
                   style={{ objectPosition: item.objectPosition ?? 'center' }}

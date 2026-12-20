@@ -129,132 +129,84 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
   },
 ];
 
-const FOLLOWING_POSTS: DesktopFeedPost[] = [
-  {
-    id: 'fl-noah-london',
-    artistId: 'noah-r',
-    artistName: 'Noah Rivers',
-    verified: true,
-    subtitle: 'Falling Back – Live from London',
-    avatarUrl: '/images/noah-featured.jpg',
-    mediaUrl: '/images/live-concert.jpg',
-    likes: '18.2K',
-    comments: '394',
-    bookmarks: '2,110',
-    shares: '86',
-    tags: [
-      { label: 'Live', variant: 'music' },
-      { label: 'Indie', variant: 'dot' },
-      { label: 'Following', variant: 'featured' },
-    ],
-  },
-  {
-    id: 'fl-kairo-headphones',
-    artistId: 'kairo',
-    artistName: 'Kairo',
-    verified: true,
-    subtitle: 'Studio Session #2 – Late Night Mix',
-    avatarUrl: '/images/kairo-discover.jpg',
-    mediaUrl: '/images/studio-headphones.jpg',
-    likes: '15.8K',
-    comments: '310',
-    bookmarks: '2,650',
-    shares: '92',
-    tags: [
-      { label: 'Behind the Scenes', variant: 'music' },
-      { label: 'Pop', variant: 'dot' },
-      { label: 'New', variant: 'featured' },
-    ],
-  },
-  {
-    id: 'fl-sienna-mic',
-    artistId: 'sienna',
-    artistName: 'Sienna',
-    verified: true,
-    subtitle: 'EP Launch Teaser – One Take Live',
-    avatarUrl: '/images/sienna-portrait.jpg',
-    mediaUrl: '/images/studio-mic.jpg',
-    likes: '12.9K',
-    comments: '281',
-    bookmarks: '1,940',
-    shares: '64',
-    tags: [
-      { label: 'Teaser', variant: 'music' },
-      { label: 'R&B', variant: 'dot' },
-      { label: 'Premiere', variant: 'featured' },
-    ],
-  },
-];
-
 export function DesktopDiscoverView({
   feedMode,
   onOpenProfile,
 }: DesktopDiscoverViewProps) {
   const {
+    user,
     posts: dbPosts,
     artists: dbArtists,
+    selectedPostId,
+    setSelectedPostId,
+    hasMorePosts,
+    loadMorePosts,
     hasInteraction,
     toggleInteraction,
     openComments,
+    recordShare,
   } = usePlazzaData();
 
   const [shareToast, setShareToast] = useState(false);
 
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
+  const seenIds = new Set<string>();
   const livePosts: DesktopFeedPost[] = dbPosts
     .filter((p) => {
       if (p.status !== 'published') return false;
+      if (seenIds.has(p.id)) return false;
+      seenIds.add(p.id);
       if (feedMode === 'following') {
-        return (
-          hasInteraction('artist', p.artist_id, 'follow') ||
-          p.feed_scope === 'following' ||
-          p.feed_scope === 'both'
-        );
+        return hasInteraction('artist', p.artist_id, 'follow');
       }
-      return p.feed_scope === 'for_you' || p.feed_scope === 'both';
+      return true;
     })
     .map((p) => {
       const artist = artistMap.get(p.artist_id);
+      const isSeeded = p.likes_label !== '0';
       const liveLikes =
-        typeof p.likes_count === 'number' && p.likes_count > 0
+        typeof p.likes_count === 'number' && (p.likes_count > 0 || !isSeeded)
           ? String(p.likes_count)
           : p.likes_label;
       const liveComments =
-        typeof p.comments_count === 'number' && p.comments_count > 0
+        typeof p.comments_count === 'number' && (p.comments_count > 0 || !isSeeded)
           ? String(p.comments_count)
           : p.comments_label;
       const liveBookmarks =
-        typeof p.bookmarks_count === 'number' && p.bookmarks_count > 0
+        typeof p.bookmarks_count === 'number' && (p.bookmarks_count > 0 || !isSeeded)
           ? String(p.bookmarks_count)
           : p.bookmarks_label;
+      const liveShares =
+        typeof p.shares_count === 'number' && (p.shares_count > 0 || !isSeeded)
+          ? String(p.shares_count)
+          : p.shares_label;
       return {
         id: p.id,
         artistId: p.artist_id,
         artistName: artist?.full_name ?? 'PLAZZA Artist',
-        verified: artist?.verified ?? true,
+        verified: artist?.verified ?? false,
         subtitle: p.subtitle || p.title,
         avatarUrl: artist?.avatar_url ?? p.mobile_media_url,
         mediaUrl: p.media_url,
         likes: liveLikes,
         comments: liveComments,
         bookmarks: liveBookmarks,
-        shares: p.shares_label,
+        shares: liveShares,
         tags: Array.isArray(p.tags) ? p.tags : [],
       };
     });
 
   const handleShare = (post: DesktopFeedPost) => {
-    const shareUrl = `${window.location.origin}/?post=${encodeURIComponent(post.id)}`;
-    void navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    void recordShare(post.id);
     setShareToast(true);
     window.setTimeout(() => setShareToast(false), 1800);
   };
 
   const posts =
-    livePosts.length > 0
+    dbPosts.length > 0
       ? livePosts
       : feedMode === 'following'
-        ? FOLLOWING_POSTS
+        ? []
         : FOR_YOU_POSTS;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
@@ -263,6 +215,34 @@ export function DesktopDiscoverView({
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(28);
+
+  // Jump directly to a post clicked from Search, Explore, or Profile
+  useEffect(() => {
+    if (!selectedPostId || posts.length === 0) return;
+    const idx = posts.findIndex((p) => p.id === selectedPostId);
+    if (idx !== -1 && scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: idx * scrollRef.current.clientHeight,
+        behavior: 'auto',
+      });
+      setActiveIndex(idx);
+      setProgress(0);
+      setIsPlaying(true);
+      setSelectedPostId(null);
+    }
+  }, [selectedPostId, posts, setSelectedPostId]);
+
+  // Trigger pagination when approaching the end of the feed
+  useEffect(() => {
+    if (
+      feedMode === 'for-you' &&
+      hasMorePosts &&
+      posts.length > 0 &&
+      activeIndex >= posts.length - 2
+    ) {
+      void loadMorePosts();
+    }
+  }, [activeIndex, posts.length, hasMorePosts, feedMode, loadMorePosts]);
 
   // Strictly enforce: ONLY the single currently active video can play audio.
   // Stop & silence the previous video immediately, then start the new one cleanly.
@@ -368,6 +348,23 @@ export function DesktopDiscoverView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+
+  if (feedMode === 'following' && posts.length === 0) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
+        <div className="max-w-[380px] rounded-[24px] border border-white/[0.1] bg-[#131317]/90 p-8 shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
+          <p className="font-display text-[20px] font-bold text-white">
+            Your Following feed is empty
+          </p>
+          <p className="mt-2 text-[13px] text-[#A4A4AE]">
+            {user
+              ? 'Follow creators on For You or Explore to see all of their published videos here.'
+              : 'Sign in and follow your favorite creators to build your Following feed.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-full w-full">
@@ -553,16 +550,18 @@ export function DesktopDiscoverView({
                         className="h-full w-full object-cover object-top"
                       />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => void toggleInteraction('artist', post.artistId, 'follow')}
-                      aria-label={isFollowed ? 'Following artist' : 'Follow artist'}
-                      className={`absolute -bottom-2 left-1/2 flex h-[20px] w-[20px] -translate-x-1/2 items-center justify-center rounded-full border border-[#09090B] shadow-[0_0_10px_rgba(255,107,26,0.6)] transition-transform active:scale-90 ${
-                        isFollowed ? 'bg-white text-[#09090B]' : 'bg-[#FF6B1A] text-white'
-                      }`}
-                    >
-                      <Plus className="h-3 w-3" strokeWidth={2.8} />
-                    </button>
+                    {(!user || post.artistId !== user.id) && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleInteraction('artist', post.artistId, 'follow')}
+                        aria-label={isFollowed ? 'Following artist' : 'Follow artist'}
+                        className={`absolute -bottom-2 left-1/2 flex h-[20px] w-[20px] -translate-x-1/2 items-center justify-center rounded-full border border-[#09090B] shadow-[0_0_10px_rgba(255,107,26,0.6)] transition-transform active:scale-90 ${
+                          isFollowed ? 'bg-white text-[#09090B]' : 'bg-[#FF6B1A] text-white'
+                        }`}
+                      >
+                        <Plus className="h-3 w-3" strokeWidth={2.8} />
+                      </button>
+                    )}
                   </div>
 
                   <button

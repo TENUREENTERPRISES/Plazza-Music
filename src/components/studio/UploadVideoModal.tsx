@@ -37,7 +37,7 @@ export function UploadVideoModal() {
   const [caption, setCaption] = useState('');
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>(['Music Video', 'Pop', 'New Release']);
-  const [status, setStatus] = useState<'published' | 'scheduled' | 'draft'>('published');
+  const [status, setStatus] = useState<'published' | 'scheduled' | 'draft' | 'private'>('published');
 
   // Camera recording state
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -253,7 +253,9 @@ export function UploadVideoModal() {
             ? 'Live on For You'
             : status === 'scheduled'
               ? 'Scheduled · Soon'
-              : 'Draft · Saved',
+              : status === 'private'
+                ? 'Private · Only you'
+                : 'Draft · Saved',
         likes_label: '0',
         comments_label: '0',
         bookmarks_label: '0',
@@ -623,13 +625,18 @@ export function UploadVideoModal() {
             <select
               value={status}
               onChange={(e) =>
-                setStatus(e.target.value as 'published' | 'scheduled' | 'draft')
+                setStatus(
+                  e.target.value as 'published' | 'scheduled' | 'draft' | 'private',
+                )
               }
               aria-label="Publish status"
               className="h-[38px] rounded-xl border border-white/[0.12] bg-[#18181D] px-3.5 text-[13px] text-white outline-none focus:border-[#FF7A1A]/75"
             >
               <option value="published" className="bg-[#18181D]">
                 Publish to For You (Public)
+              </option>
+              <option value="private" className="bg-[#18181D]">
+                Private (Only me)
               </option>
               <option value="scheduled" className="bg-[#18181D]">
                 Schedule

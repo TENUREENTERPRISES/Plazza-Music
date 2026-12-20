@@ -31,6 +31,7 @@ export function App() {
     currentArtist,
     setAuthModalOpen,
     setViewingArtistId,
+    setSelectedPostId,
     refreshCatalog,
     connected,
   } = usePlazzaData();
@@ -72,6 +73,12 @@ export function App() {
     setProfileInitialTab('content');
     setDesktopNav('profile');
     setActiveTab('profile');
+  };
+
+  const handleOpenPost = (postId: string) => {
+    setSelectedPostId(postId);
+    setDesktopNav('for-you');
+    setActiveTab('discover');
   };
 
   const handleMobileNavigate = (tab: TabId) => {
@@ -245,6 +252,7 @@ export function App() {
               onSearchChange={setDesktopSearch}
               onNavigate={handleMobileNavigate}
               onOpenArtist={handleOpenArtistProfile}
+              onOpenPost={handleOpenPost}
             />
           ) : activeTab === 'live' ? (
             <DesktopLiveView />
@@ -263,6 +271,7 @@ export function App() {
                       : 'profile'
               }
               onNavigate={handleMobileNavigate}
+              onOpenPost={handleOpenPost}
             />
           )}
         </main>

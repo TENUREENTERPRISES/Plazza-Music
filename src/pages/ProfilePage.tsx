@@ -17,6 +17,7 @@ import type { ProfileTabId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
 import { VerifiedBadge } from '../components/ui/VerifiedBadge';
+import { MediaThumb } from '../components/ui/MediaThumb';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface ProfilePageProps {
@@ -32,32 +33,109 @@ const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
 ];
 
 export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageProps) {
-  const { user, currentArtist, posts: dbPosts, openEditProfile, getInteractionCount } =
-    usePlazzaData();
+  const {
+    user,
+    currentArtist,
+    artists: dbArtists,
+    posts: dbPosts,
+    playlists: dbPlaylists,
+    viewingArtistId,
+    setSelectedPostId,
+    openEditProfile,
+    hasInteraction,
+    toggleInteraction,
+    getInteractionCount,
+  } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  const viewedArtist = viewingArtistId
+    ? (dbArtists.find((a) => a.id === viewingArtistId) ?? null)
+    : null;
+  const isViewingOther = Boolean(
+    viewedArtist && (!user || viewedArtist.id !== user.id),
+  );
   const isSignedIn = Boolean(user);
-  const myPosts = isSignedIn
-    ? dbPosts.filter((p) => p.artist_id === user!.id || p.owner_user_id === user!.id)
-    : [];
 
-  const profileView = isSignedIn
+  const myPosts = isViewingOther
+    ? dbPosts.filter(
+        (p) =>
+          p.status === 'published' &&
+          (p.artist_id === viewedArtist!.id || p.owner_user_id === viewedArtist!.id),
+      )
+    : isSignedIn
+      ? dbPosts.filter((p) => p.artist_id === user!.id || p.owner_user_id === user!.id)
+      : [];
+
+  const profileView = isViewingOther
     ? {
-        name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
-        handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
-        verified: currentArtist?.verified ?? false,
-        avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
-        followers: currentArtist?.followers_label || '1',
-        following: String(getInteractionCount('artist', 'follow')),
+        id: viewedArtist!.id,
+        name: viewedArtist!.full_name,
+        handle: viewedArtist!.handle,
+        verified: viewedArtist!.verified,
+        avatarUrl: viewedArtist!.avatar_url,
+        followers:
+          typeof viewedArtist!.followers_count === 'number' &&
+          (viewedArtist!.followers_count > 0 || !viewedArtist!.verified)
+            ? String(viewedArtist!.followers_count)
+            : viewedArtist!.followers_label,
+        following: String(viewedArtist!.following_count),
         releases: String(myPosts.length),
-        bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
-        bioLine2: currentArtist?.bio_line_2 || '',
+        bioLine1: viewedArtist!.bio_line_1 || 'Creator on PLAZZA Music.',
+        bioLine2: viewedArtist!.bio_line_2 || '',
       }
-    : PROFILE_DATA;
+    : isSignedIn
+      ? {
+          id: user!.id,
+          name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
+          handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
+          verified: currentArtist?.verified ?? false,
+          avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
+          followers: String(currentArtist?.followers_count ?? 0),
+          following: String(
+            currentArtist?.following_count ?? getInteractionCount('artist', 'follow'),
+          ),
+          releases: String(myPosts.length),
+          bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
+          bioLine2: currentArtist?.bio_line_2 || '',
+        }
+      : { ...PROFILE_DATA, id: 'kairo' };
+
+  const contentGrid =
+    isViewingOther || isSignedIn
+      ? myPosts.map((p) => ({
+          id: p.id,
+          title: p.title,
+          views: p.views_label,
+          thumbnailUrl: p.media_url,
+          objectPosition: p.object_position || 'center',
+        }))
+      : PROFILE_CONTENT_GRID;
+
+  const likedGrid = isSignedIn
+    ? dbPosts
+        .filter((p) => hasInteraction('post', p.id, 'like'))
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          views: p.views_label,
+          thumbnailUrl: p.media_url,
+          objectPosition: p.object_position || 'center',
+        }))
+    : PROFILE_CONTENT_GRID.slice(0, 3);
+
+  const playlistsList =
+    dbPlaylists.length > 0
+      ? dbPlaylists.map((p) => ({
+          id: p.id,
+          title: p.title,
+          trackCount: p.track_count,
+          coverUrl: p.cover_url,
+        }))
+      : PROFILE_PLAYLISTS;
 
   return (
     <div className="flex h-full w-full flex-col bg-[#09090B]">
@@ -143,15 +221,31 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           )}
         </div>
 
-        {/* Edit Profile + Analytics Row */}
+        {/* Edit Profile / Follow + Analytics Row */}
         <div className="mt-3.5 flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={openEditProfile}
-            className="flex-1 rounded-full border border-white/[0.12] bg-[#16161A] py-[9px] text-[13.5px] font-semibold text-[#F8F8FA] transition-colors hover:border-white/25 active:scale-[0.98]"
-          >
-            Edit Profile
-          </button>
+          {isViewingOther ? (
+            <button
+              type="button"
+              onClick={() => void toggleInteraction('artist', profileView.id, 'follow')}
+              className={`flex-1 rounded-full py-[9px] text-[13.5px] font-semibold transition-all active:scale-[0.98] ${
+                hasInteraction('artist', profileView.id, 'follow')
+                  ? 'border border-white/25 bg-white/10 text-white'
+                  : 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.4)]'
+              }`}
+            >
+              {hasInteraction('artist', profileView.id, 'follow')
+                ? 'Following'
+                : 'Follow'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={openEditProfile}
+              className="flex-1 rounded-full border border-white/[0.12] bg-[#16161A] py-[9px] text-[13.5px] font-semibold text-[#F8F8FA] transition-colors hover:border-white/25 active:scale-[0.98]"
+            >
+              Edit Profile
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onNavigate('studio')}
@@ -186,15 +280,23 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
         {/* Tab Content */}
         <div className="mt-3.5">
           {activeTab === 'content' && (
+            contentGrid.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-[#A4A4AE]">
+                No uploaded videos yet.
+              </p>
+            ) : (
             <div className="grid grid-cols-3 gap-2">
-              {PROFILE_CONTENT_GRID.map((video) => (
+              {contentGrid.map((video) => (
                 <button
                   key={video.id}
                   type="button"
-                  onClick={() => onNavigate('discover')}
+                  onClick={() => {
+                    setSelectedPostId(video.id);
+                    onNavigate('discover');
+                  }}
                   className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#131317] text-left transition-transform active:scale-[0.97]"
                 >
-                  <img
+                  <MediaThumb
                     src={video.thumbnailUrl}
                     alt={video.title}
                     style={{ objectPosition: video.objectPosition ?? 'center' }}
@@ -215,6 +317,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                 </button>
               ))}
             </div>
+            )
           )}
 
           {activeTab === 'releases' && (
@@ -244,7 +347,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
 
           {activeTab === 'playlists' && (
             <div className="space-y-2.5">
-              {PROFILE_PLAYLISTS.map((playlist) => (
+              {playlistsList.map((playlist) => (
                 <div
                   key={playlist.id}
                   className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
@@ -269,15 +372,23 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           )}
 
           {activeTab === 'liked' && (
+            likedGrid.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-[#A4A4AE]">
+                No liked videos yet.
+              </p>
+            ) : (
             <div className="grid grid-cols-3 gap-2">
-              {PROFILE_CONTENT_GRID.slice(0, 3).map((video) => (
+              {likedGrid.map((video) => (
                 <button
                   key={video.id}
                   type="button"
-                  onClick={() => onNavigate('discover')}
+                  onClick={() => {
+                    setSelectedPostId(video.id);
+                    onNavigate('discover');
+                  }}
                   className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#131317] text-left"
                 >
-                  <img
+                  <MediaThumb
                     src={video.thumbnailUrl}
                     alt={video.title}
                     className="h-full w-full object-cover"
@@ -289,6 +400,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                 </button>
               ))}
             </div>
+            )
           )}
         </div>
       </div>

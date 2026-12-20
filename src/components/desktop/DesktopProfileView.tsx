@@ -19,12 +19,14 @@ import type { ProfileTabId, TabId } from '../../types/plazza';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { SectionHeader } from '../ui/SectionHeader';
+import { MediaThumb } from '../ui/MediaThumb';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopProfileViewProps {
   initialTab?: ProfileTabId;
   sectionMode?: 'profile' | 'liked' | 'playlists' | 'saved';
   onNavigate: (tab: TabId) => void;
+  onOpenPost?: (postId: string) => void;
 }
 
 const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
@@ -92,12 +94,14 @@ export function DesktopProfileView({
   initialTab = 'content',
   sectionMode = 'profile',
   onNavigate,
+  onOpenPost,
 }: DesktopProfileViewProps) {
   const {
     user,
     currentArtist,
     artists: dbArtists,
     posts: dbPosts,
+    playlists: dbPlaylists,
     viewingArtistId,
     openEditProfile,
     openUploadVideo,
@@ -137,7 +141,11 @@ export function DesktopProfileView({
         handle: viewedArtist!.handle,
         verified: viewedArtist!.verified,
         avatarUrl: viewedArtist!.avatar_url,
-        followers: viewedArtist!.followers_label,
+        followers:
+          typeof viewedArtist!.followers_count === 'number' &&
+          (viewedArtist!.followers_count > 0 || !viewedArtist!.verified)
+            ? String(viewedArtist!.followers_count)
+            : viewedArtist!.followers_label,
         following: String(viewedArtist!.following_count),
         releases: String(myUploadedPosts.length),
         bioLine1: viewedArtist!.bio_line_1 || 'Creator on PLAZZA Music.',
@@ -151,8 +159,10 @@ export function DesktopProfileView({
           handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
           verified: currentArtist?.verified ?? false,
           avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
-          followers: currentArtist?.followers_label || '1',
-          following: String(getInteractionCount('artist', 'follow')),
+          followers: String(currentArtist?.followers_count ?? 0),
+          following: String(
+            currentArtist?.following_count ?? getInteractionCount('artist', 'follow'),
+          ),
           releases: String(myUploadedPosts.length),
           bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
           bioLine2: currentArtist?.bio_line_2 || '',
@@ -183,7 +193,15 @@ export function DesktopProfileView({
         }))
     : PROFILE_CONTENT_GRID;
 
-  const allPlaylists = [...PROFILE_PLAYLISTS, ...EXTRA_PLAYLISTS];
+  const allPlaylists =
+    dbPlaylists.length > 0
+      ? dbPlaylists.map((p) => ({
+          id: p.id,
+          title: p.title,
+          trackCount: p.track_count,
+          coverUrl: p.cover_url,
+        }))
+      : [...PROFILE_PLAYLISTS, ...EXTRA_PLAYLISTS];
   const allSaved = [...PROFILE_RELEASES, ...EXTRA_SAVED];
 
   const headerTitle =
@@ -369,10 +387,12 @@ export function DesktopProfileView({
                 <button
                   key={video.id}
                   type="button"
-                  onClick={() => onNavigate('discover')}
+                  onClick={() =>
+                    onOpenPost ? onOpenPost(video.id) : onNavigate('discover')
+                  }
                   className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left transition-all hover:border-[#FF7A1A]/45"
                 >
-                  <img
+                  <MediaThumb
                     src={video.thumbnailUrl}
                     alt={video.title}
                     style={{ objectPosition: video.objectPosition ?? 'center' }}
@@ -432,10 +452,12 @@ export function DesktopProfileView({
                 <button
                   key={video.id}
                   type="button"
-                  onClick={() => onNavigate('discover')}
+                  onClick={() =>
+                    onOpenPost ? onOpenPost(video.id) : onNavigate('discover')
+                  }
                   className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left transition-all hover:border-[#FF7A1A]/45"
                 >
-                  <img
+                  <MediaThumb
                     src={video.thumbnailUrl}
                     alt={video.title}
                     style={{ objectPosition: video.objectPosition ?? 'center' }}
