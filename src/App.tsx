@@ -11,6 +11,8 @@ import {
 import { DesktopDiscoverView } from './components/desktop/DesktopDiscoverView';
 import { DesktopExploreView } from './components/desktop/DesktopExploreView';
 import { DesktopLiveView } from './components/desktop/DesktopLiveView';
+import { DesktopProfileView } from './components/desktop/DesktopProfileView';
+import { DesktopStudioView } from './components/desktop/DesktopStudioView';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { StudioPage } from './pages/StudioPage';
@@ -200,18 +202,22 @@ export function App() {
             />
           ) : activeTab === 'live' ? (
             <DesktopLiveView />
+          ) : activeTab === 'studio' ? (
+            <DesktopStudioView onNavigate={handleMobileNavigate} />
           ) : (
-            <div className="flex h-[min(840px,92dvh)] w-full max-w-[460px] flex-col overflow-hidden rounded-[26px] border border-white/[0.1] bg-[#09090B]/95 shadow-[0_24px_80px_rgba(0,0,0,0.8),0_0_40px_rgba(255,107,26,0.08)] backdrop-blur-md">
-              {activeTab === 'studio' && (
-                <StudioPage onNavigate={handleMobileNavigate} />
-              )}
-              {activeTab === 'profile' && (
-                <ProfilePage
-                  onNavigate={handleMobileNavigate}
-                  initialTab={profileInitialTab}
-                />
-              )}
-            </div>
+            <DesktopProfileView
+              initialTab={profileInitialTab}
+              sectionMode={
+                desktopNav === 'liked'
+                  ? 'liked'
+                  : desktopNav === 'playlists'
+                    ? 'playlists'
+                    : desktopNav === 'saved'
+                      ? 'saved'
+                      : 'profile'
+              }
+              onNavigate={handleMobileNavigate}
+            />
           )}
         </main>
       </div>
