@@ -22,11 +22,13 @@ export function UploadVideoModal() {
     setUploadModalOpen,
     uploadModalMode,
     user,
+    currentArtist,
     ensureArtistProfile,
     refreshCatalog,
   } = usePlazzaData();
 
   const [mode, setMode] = useState<'upload' | 'record'>('upload');
+  const [step, setStep] = useState<'edit' | 'preview'>('edit');
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -182,8 +184,19 @@ export function UploadVideoModal() {
     setTagInput('');
     setStatus('published');
     setRecordSeconds(0);
+    setStep('edit');
     setError(null);
     setUploadModalOpen(false);
+  };
+
+  const handleReviewPreview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!videoFile || !previewUrl) {
+      setError('Please upload or record a video first.');
+      return;
+    }
+    setError(null);
+    setStep('preview');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -286,12 +299,98 @@ export function UploadVideoModal() {
         </button>
 
         <h2 className="font-display text-[22px] font-bold text-white">
-          Create Video Post
+          {step === 'preview' ? 'Preview Before Posting' : 'Create Video Post'}
         </h2>
         <p className="mt-0.5 text-[12.5px] text-[#A4A4AE]">
-          Published videos stay live on <span className="text-[#FF9B4A]">For You</span> for everyone until you delete them.
+          {step === 'preview' ? (
+            'This is exactly how your video will appear on For You.'
+          ) : (
+            <>
+              Published videos stay live on <span className="text-[#FF9B4A]">For You</span> for everyone until you delete them.
+            </>
+          )}
         </p>
 
+        {step === 'preview' && previewUrl ? (
+          <div className="mt-5 flex flex-col items-center space-y-5">
+            {/* Exact For You Vertical Card Preview */}
+            <div className="relative h-[420px] aspect-[9/16] overflow-hidden rounded-[22px] border border-white/[0.14] bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85),0_0_35px_rgba(255,107,26,0.16)]">
+              <video
+                src={previewUrl}
+                controls
+                autoPlay
+                loop
+                playsInline
+                className="h-full w-full object-cover"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%]"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(9,9,11,0) 0%, rgba(9,9,11,0.5) 45%, rgba(9,9,11,0.92) 100%)',
+                }}
+              />
+              <div className="pointer-events-none absolute inset-x-3.5 bottom-12 space-y-1.5">
+                <p className="font-display text-[15px] font-bold text-white drop-shadow">
+                  {currentArtist?.full_name || user.email?.split('@')[0] || 'Artist'}
+                </p>
+                <p className="text-[12px] text-[#F0F0F4]/95">
+                  {title.trim() || 'Untitled Performance'}
+                </p>
+                {caption.trim() && (
+                  <p className="line-clamp-2 text-[11px] text-[#D4D4DC]">
+                    {caption.trim()}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {tags.map((t) => (
+                    <span
+                      key={t}
+                      className="rounded-full border border-[#FF7A1A]/75 bg-black/50 px-2 py-[2px] text-[10px] font-medium text-[#FFD2B0]"
+                    >
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {error && (
+              <p className="w-full rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">
+                {error}
+              </p>
+            )}
+
+            <div className="flex w-full items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setStep('edit')}
+                className="flex-1 rounded-full border border-white/15 bg-[#1A1A20] py-2.5 text-[13px] font-medium text-[#E5E5EA] hover:border-white/30"
+              >
+                Back to Edit
+              </button>
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={(e) => void handleSubmit(e)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:opacity-60"
+              >
+                {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>
+                  {uploading
+                    ? 'Posting...'
+                    : status === 'published'
+                      ? 'Post to For You'
+                      : status === 'scheduled'
+                        ? 'Schedule Post'
+                        : 'Save Draft'}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* TikTok-style Upload / Record Now Switcher */}
         <div className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-[#16161B] p-1">
           <button
@@ -326,7 +425,7 @@ export function UploadVideoModal() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleReviewPreview} className="mt-4 space-y-4">
           {/* Upload or Live Camera Area */}
           {mode === 'record' && !previewUrl ? (
             <div className="relative overflow-hidden rounded-2xl border border-[#FF7A1A]/45 bg-black">
@@ -558,14 +657,14 @@ export function UploadVideoModal() {
             </button>
             <button
               type="submit"
-              disabled={uploading}
-              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:opacity-60"
+              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95"
             >
-              {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{uploading ? 'Posting...' : 'Post to PLAZZA'}</span>
+              <span>Preview Before Posting</span>
             </button>
           </div>
         </form>
+        </>
+        )}
       </div>
     </div>
   );
