@@ -27,7 +27,6 @@ export function useSingleStepFeed({
   const gestureConsumedRef = useRef(false);
   const animTimerRef = useRef<number | null>(null);
   const wheelIdleTimerRef = useRef<number | null>(null);
-  const lastWheelAbsRef = useRef(0);
 
   const touchStartYRef = useRef<number | null>(null);
   const touchStartTimeRef = useRef(0);
@@ -55,7 +54,7 @@ export function useSingleStepFeed({
       animTimerRef.current = window.setTimeout(() => {
         animLockRef.current = false;
         animTimerRef.current = null;
-      }, transitionMs + 40);
+      }, transitionMs + 100);
     },
     [transitionMs],
   );
@@ -68,39 +67,32 @@ export function useSingleStepFeed({
     const onWheel = (e: WheelEvent) => {
       if (itemCountRef.current <= 1) return;
       e.preventDefault();
+      e.stopPropagation();
 
       const absY = Math.abs(e.deltaY);
-      const prevAbs = lastWheelAbsRef.current;
-      lastWheelAbsRef.current = absY;
 
-      // Keep resetting idle timer as long as ANY wheel/inertia events are arriving
+      // Keep resetting idle timer as long as ANY wheel/inertia events arrive.
+      // Only a full 280ms pause allows a new gesture to advance again.
       if (wheelIdleTimerRef.current !== null) {
         window.clearTimeout(wheelIdleTimerRef.current);
       }
       wheelIdleTimerRef.current = window.setTimeout(() => {
         gestureConsumedRef.current = false;
-        lastWheelAbsRef.current = 0;
         wheelIdleTimerRef.current = null;
-      }, 180);
+      }, 280);
 
       // Ignore tiny micro-deltas
-      if (absY < 10) return;
+      if (absY < 12) return;
 
-      // If this gesture already triggered a step, swallow the entire inertia tail.
-      // Only allow a new step mid-stream if delta clearly spiked (new deliberate flick)
-      // AND the previous animation has already finished.
-      if (animLockRef.current) return;
-      if (gestureConsumedRef.current) {
-        const isFreshFlick = absY > 60 && prevAbs > 0 && absY > prevAbs * 2.2;
-        if (!isFreshFlick) return;
-      }
+      // Never step more than once per wheel gesture, regardless of speed or spikes
+      if (animLockRef.current || gestureConsumedRef.current) return;
 
+      gestureConsumedRef.current = true;
       const dir = e.deltaY > 0 ? 1 : -1;
       const next = Math.max(
         0,
         Math.min(itemCountRef.current - 1, activeIndexRef.current + dir),
       );
-      gestureConsumedRef.current = true;
       if (next !== activeIndexRef.current) {
         stepTo(next);
       }
