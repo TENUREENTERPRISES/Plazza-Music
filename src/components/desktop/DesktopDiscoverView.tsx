@@ -327,14 +327,14 @@ export function DesktopDiscoverView({
                         playsInline
                         ref={(el) => {
                           if (!el) return;
+                          el.volume = 1;
                           if (isCurrent && isPlaying) {
                             el.muted = isMuted;
                             const p = el.play();
                             if (p && typeof p.catch === 'function') {
                               p.catch(() => {
-                                // Autoplay with sound blocked before first gesture:
-                                // play muted smoothly until user taps sound toggle.
                                 el.muted = true;
+                                if (!isMuted) setIsMuted(true);
                                 void el.play().catch(() => {});
                               });
                             }
@@ -348,15 +348,32 @@ export function DesktopDiscoverView({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setIsMuted((m) => !m);
+                          const nextMuted = !isMuted;
+                          setIsMuted(nextMuted);
+                          const video = e.currentTarget.parentElement?.querySelector('video');
+                          if (video) {
+                            video.muted = nextMuted;
+                            video.volume = 1;
+                            if (!nextMuted) void video.play().catch(() => {});
+                          }
                         }}
                         aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-                        className="absolute right-3.5 top-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md transition-colors hover:border-[#FF7A1A]/70 hover:bg-black/75 active:scale-95"
+                        className={`absolute right-3.5 top-3.5 z-20 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur-md transition-all active:scale-95 ${
+                          isMuted
+                            ? 'border-[#FF7A1A]/80 bg-black/70 text-[#FFB076] shadow-[0_0_14px_rgba(255,107,26,0.35)]'
+                            : 'border-white/15 bg-black/55 text-white hover:border-[#FF7A1A]/70'
+                        }`}
                       >
                         {isMuted ? (
-                          <VolumeX className="h-4 w-4 text-[#FF9B4A]" />
+                          <>
+                            <VolumeX className="h-3.5 w-3.5 text-[#FF9B4A]" />
+                            <span>Tap for sound</span>
+                          </>
                         ) : (
-                          <Volume2 className="h-4 w-4 text-white" />
+                          <>
+                            <Volume2 className="h-3.5 w-3.5 text-white" />
+                            <span>Sound on</span>
+                          </>
                         )}
                       </button>
                     </>
