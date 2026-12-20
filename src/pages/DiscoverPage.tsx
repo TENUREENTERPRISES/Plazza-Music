@@ -118,7 +118,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const activeItemId = displayedItems[activeIndex]?.id ?? '';
   activeItemIdRef.current = activeItemId;
 
-  const { containerRef, trackStyle, touchHandlers } = useSingleStepFeed({
+  const { containerRef, trackRef, trackStyle, touchHandlers } = useSingleStepFeed({
     itemCount: displayedItems.length,
     activeIndex,
     onChangeIndex: (next) => {
@@ -147,7 +147,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       if (id !== activeItemId) {
         if (!video.paused) video.pause();
         video.muted = true;
-        video.currentTime = 0;
+        if (video.currentTime > 0.25) {
+          video.currentTime = 0;
+        }
       }
     });
     if (!activeItemId) return;
@@ -308,9 +310,10 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
           {...touchHandlers}
           className="relative h-full w-full touch-none overflow-hidden"
         >
-          <div className="h-full w-full" style={trackStyle}>
+          <div ref={trackRef} className="h-full w-full" style={trackStyle}>
           {displayedItems.map((item, idx) => {
             const isCurrent = idx === activeIndex;
+            const isNear = Math.abs(idx - activeIndex) <= 1;
             const isLiked = hasInteraction('post', item.id, 'like');
             const isFollowed = hasInteraction('artist', item.artistId, 'follow');
             const isOwnPost = Boolean(
@@ -339,35 +342,49 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 }}
               >
                 {hasVideo ? (
-                  <>
-                    <video
-                      src={item.mediaUrl}
-                      loop
-                      playsInline
-                      preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
-                      muted={!isCurrent}
-                      onCanPlay={(e) => {
-                        if (isCurrent && isPlaying && e.currentTarget.paused) {
-                          void playVideoAutomatically(e.currentTarget, () => {
-                            autoMutedRef.current = true;
-                          }).then((unmuted) => {
-                            if (unmuted) autoMutedRef.current = false;
-                          });
-                        }
-                      }}
-                      ref={(el) => {
-                        videoRefs.current[item.id] = el;
-                      }}
-                      className="absolute inset-0 h-full w-full object-cover object-center [transform:translateZ(0)]"
-                    />
-                    {isCurrent && !isPlaying && (
-                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
-                        <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
-                          <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
-                        </span>
-                      </div>
-                    )}
-                  </>
+                  isNear ? (
+                    <>
+                      <video
+                        src={item.mediaUrl}
+                        autoPlay={isCurrent}
+                        loop
+                        playsInline
+                        preload="auto"
+                        muted={!isCurrent}
+                        onLoadedData={(e) => {
+                          if (isCurrent && isPlaying && e.currentTarget.paused) {
+                            void playVideoAutomatically(e.currentTarget, () => {
+                              autoMutedRef.current = true;
+                            }).then((unmuted) => {
+                              if (unmuted) autoMutedRef.current = false;
+                            });
+                          }
+                        }}
+                        onCanPlay={(e) => {
+                          if (isCurrent && isPlaying && e.currentTarget.paused) {
+                            void playVideoAutomatically(e.currentTarget, () => {
+                              autoMutedRef.current = true;
+                            }).then((unmuted) => {
+                              if (unmuted) autoMutedRef.current = false;
+                            });
+                          }
+                        }}
+                        ref={(el) => {
+                          videoRefs.current[item.id] = el;
+                        }}
+                        className="absolute inset-0 h-full w-full object-cover object-center [transform:translateZ(0)]"
+                      />
+                      {isCurrent && !isPlaying && (
+                        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
+                          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
+                            <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="absolute inset-0 bg-[#09090B]" />
+                  )
                 ) : (
                   <img
                     src={item.mediaUrl}

@@ -225,7 +225,8 @@ export function DesktopDiscoverView({
   const activePostId = posts[activeIndex]?.id ?? '';
   activePostIdRef.current = activePostId;
 
-  const { containerRef, trackStyle, stepTo, touchHandlers } = useSingleStepFeed({
+  const { containerRef, trackRef, trackStyle, stepTo, touchHandlers } =
+    useSingleStepFeed({
     itemCount: posts.length,
     activeIndex,
     onChangeIndex: (next) => {
@@ -280,7 +281,9 @@ export function DesktopDiscoverView({
       if (id !== activePostId) {
         if (!video.paused) video.pause();
         video.muted = true;
-        video.currentTime = 0;
+        if (video.currentTime > 0.25) {
+          video.currentTime = 0;
+        }
       }
     });
 
@@ -387,9 +390,10 @@ export function DesktopDiscoverView({
         {...touchHandlers}
         className="relative h-full w-full touch-none overflow-hidden"
       >
-        <div className="h-full w-full" style={trackStyle}>
+        <div ref={trackRef} className="h-full w-full" style={trackStyle}>
         {posts.map((post, idx) => {
           const isCurrent = idx === activeIndex;
+          const isNear = Math.abs(idx - activeIndex) <= 1;
           const isLiked = hasInteraction('post', post.id, 'like');
           const isBookmarked = hasInteraction('post', post.id, 'bookmark');
           const isFollowed = hasInteraction('artist', post.artistId, 'follow');
@@ -432,42 +436,56 @@ export function DesktopDiscoverView({
                   className="relative h-full aspect-[9/16] max-w-[440px] cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.14] bg-[#0B0B0D] shadow-[0_28px_90px_rgba(0,0,0,0.85),0_0_55px_rgba(255,107,26,0.14)] outline-none"
                 >
                   {isVideoUrl(post.mediaUrl) ? (
-                    <>
-                      <video
-                        src={post.mediaUrl}
-                        loop
-                        playsInline
-                        preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
-                        muted={!isCurrent}
-                        onCanPlay={(e) => {
-                          if (isCurrent && isPlaying && e.currentTarget.paused) {
-                            void playVideoAutomatically(e.currentTarget, () => {
-                              autoMutedRef.current = true;
-                            }).then((unmuted) => {
-                              if (unmuted) autoMutedRef.current = false;
-                            });
-                          }
-                        }}
-                        onTimeUpdate={(e) => {
-                          if (!isCurrent) return;
-                          const vid = e.currentTarget;
-                          if (vid.duration > 0) {
-                            setProgress((vid.currentTime / vid.duration) * 100);
-                          }
-                        }}
-                        ref={(el) => {
-                          videoRefs.current[post.id] = el;
-                        }}
-                        className="h-full w-full object-cover object-center [transform:translateZ(0)]"
-                      />
-                      {isCurrent && !isPlaying && (
-                        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
-                          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
-                            <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
-                          </span>
-                        </div>
-                      )}
-                    </>
+                    isNear ? (
+                      <>
+                        <video
+                          src={post.mediaUrl}
+                          autoPlay={isCurrent}
+                          loop
+                          playsInline
+                          preload="auto"
+                          muted={!isCurrent}
+                          onLoadedData={(e) => {
+                            if (isCurrent && isPlaying && e.currentTarget.paused) {
+                              void playVideoAutomatically(e.currentTarget, () => {
+                                autoMutedRef.current = true;
+                              }).then((unmuted) => {
+                                if (unmuted) autoMutedRef.current = false;
+                              });
+                            }
+                          }}
+                          onCanPlay={(e) => {
+                            if (isCurrent && isPlaying && e.currentTarget.paused) {
+                              void playVideoAutomatically(e.currentTarget, () => {
+                                autoMutedRef.current = true;
+                              }).then((unmuted) => {
+                                if (unmuted) autoMutedRef.current = false;
+                              });
+                            }
+                          }}
+                          onTimeUpdate={(e) => {
+                            if (!isCurrent) return;
+                            const vid = e.currentTarget;
+                            if (vid.duration > 0) {
+                              setProgress((vid.currentTime / vid.duration) * 100);
+                            }
+                          }}
+                          ref={(el) => {
+                            videoRefs.current[post.id] = el;
+                          }}
+                          className="h-full w-full object-cover object-center [transform:translateZ(0)]"
+                        />
+                        {isCurrent && !isPlaying && (
+                          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
+                            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
+                              <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="h-full w-full bg-[#0B0B0D]" />
+                    )
                   ) : (
                     <img
                       src={post.mediaUrl}

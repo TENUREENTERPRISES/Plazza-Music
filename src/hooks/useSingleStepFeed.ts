@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 interface UseSingleStepFeedOptions {
   itemCount: number;
@@ -9,16 +9,17 @@ interface UseSingleStepFeedOptions {
 
 /**
  * Guarantees strictly 1-video-at-a-time navigation for wheel, trackpad inertia,
- * and touch swiping. Uses GPU-composited translate3d so the viewport can never
- * land halfway between videos or skip multiple videos on a hard flick.
+ * and touch swiping. Mutates the track's GPU transform directly during touch
+ * drags so React never re-renders mid-swipe, keeping motion silky smooth.
  */
 export function useSingleStepFeed({
   itemCount,
   activeIndex,
   onChangeIndex,
-  transitionMs = 380,
+  transitionMs = 300,
 }: UseSingleStepFeedOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const activeIndexRef = useRef(activeIndex);
   const itemCountRef = useRef(itemCount);
   const onChangeRef = useRef(onChangeIndex);
@@ -30,33 +31,52 @@ export function useSingleStepFeed({
 
   const touchStartYRef = useRef<number | null>(null);
   const touchStartTimeRef = useRef(0);
-  const [dragOffsetPx, setDragOffsetPx] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
 
   activeIndexRef.current = activeIndex;
   itemCountRef.current = itemCount;
   onChangeRef.current = onChangeIndex;
+
+  const applyTransform = useCallback(
+    (index: number, offsetPx: number, animate: boolean) => {
+      const track = trackRef.current;
+      if (!track) return;
+      track.style.transition = animate
+        ? `transform ${transitionMs}ms cubic-bezier(0.25, 1, 0.5, 1)`
+        : 'none';
+      track.style.transform = `translate3d(0, calc(-${index * 100}% + ${offsetPx}px), 0)`;
+    },
+    [transitionMs],
+  );
+
+  // Sync transform when activeIndex changes programmatically (jump, tab switch, etc.)
+  useEffect(() => {
+    applyTransform(activeIndex, 0, true);
+  }, [activeIndex, applyTransform]);
 
   const stepTo = useCallback(
     (targetIndex: number) => {
       const count = itemCountRef.current;
       if (count <= 0) return;
       const clamped = Math.max(0, Math.min(count - 1, targetIndex));
-      if (clamped === activeIndexRef.current) return;
+      if (clamped === activeIndexRef.current) {
+        applyTransform(clamped, 0, true);
+        return;
+      }
 
       if (animTimerRef.current !== null) {
         window.clearTimeout(animTimerRef.current);
       }
       animLockRef.current = true;
       activeIndexRef.current = clamped;
+      applyTransform(clamped, 0, true);
       onChangeRef.current(clamped);
 
       animTimerRef.current = window.setTimeout(() => {
         animLockRef.current = false;
         animTimerRef.current = null;
-      }, transitionMs + 100);
+      }, transitionMs + 90);
     },
-    [transitionMs],
+    [applyTransform, transitionMs],
   );
 
   // Strict single-step wheel & trackpad inertia swallowing
@@ -71,8 +91,6 @@ export function useSingleStepFeed({
 
       const absY = Math.abs(e.deltaY);
 
-      // Keep resetting idle timer as long as ANY wheel/inertia events arrive.
-      // Only a full 280ms pause allows a new gesture to advance again.
       if (wheelIdleTimerRef.current !== null) {
         window.clearTimeout(wheelIdleTimerRef.current);
       }
@@ -81,10 +99,7 @@ export function useSingleStepFeed({
         wheelIdleTimerRef.current = null;
       }, 280);
 
-      // Ignore tiny micro-deltas
       if (absY < 12) return;
-
-      // Never step more than once per wheel gesture, regardless of speed or spikes
       if (animLockRef.current || gestureConsumedRef.current) return;
 
       gestureConsumedRef.current = true;
@@ -113,60 +128,61 @@ export function useSingleStepFeed({
     };
   }, []);
 
-  // Touch handlers: strictly ±1 video max, never stops halfway
+  // Touch handlers: direct DOM transform = zero React re-renders during drag
   const onTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
     touchStartYRef.current = e.touches[0].clientY;
     touchStartTimeRef.current = Date.now();
-    setIsDragging(true);
   }, []);
 
-  const onTouchMove = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    if (touchStartYRef.current === null || e.touches.length !== 1) return;
-    const rawDy = e.touches[0].clientY - touchStartYRef.current;
-    const height = containerRef.current?.clientHeight || 600;
-    const idx = activeIndexRef.current;
-    const count = itemCountRef.current;
+  const onTouchMove = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      if (touchStartYRef.current === null || e.touches.length !== 1) return;
+      const rawDy = e.touches[0].clientY - touchStartYRef.current;
+      const height = containerRef.current?.clientHeight || 600;
+      const idx = activeIndexRef.current;
+      const count = itemCountRef.current;
 
-    // Gentle resistance at top/bottom boundary
-    const atTopEdge = idx === 0 && rawDy > 0;
-    const atBottomEdge = idx >= count - 1 && rawDy < 0;
-    const clamped = Math.max(-height * 0.9, Math.min(height * 0.9, rawDy));
-    setDragOffsetPx(atTopEdge || atBottomEdge ? clamped * 0.22 : clamped);
-  }, []);
+      const atTopEdge = idx === 0 && rawDy > 0;
+      const atBottomEdge = idx >= count - 1 && rawDy < 0;
+      const clamped = Math.max(-height * 0.85, Math.min(height * 0.85, rawDy));
+      applyTransform(idx, atTopEdge || atBottomEdge ? clamped * 0.2 : clamped, false);
+    },
+    [applyTransform],
+  );
 
   const onTouchEnd = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
       const startY = touchStartYRef.current;
       touchStartYRef.current = null;
-      setIsDragging(false);
 
       if (startY === null || e.changedTouches.length === 0) {
-        setDragOffsetPx(0);
+        applyTransform(activeIndexRef.current, 0, true);
         return;
       }
       const dy = e.changedTouches[0].clientY - startY;
       const dt = Math.max(1, Date.now() - touchStartTimeRef.current);
-      const isSwipe = Math.abs(dy) > 65 || (Math.abs(dy) > 28 && dt < 220);
+      const isSwipe = Math.abs(dy) > 55 || (Math.abs(dy) > 24 && dt < 220);
 
-      setDragOffsetPx(0);
       if (isSwipe && !animLockRef.current) {
         stepTo(dy < 0 ? activeIndexRef.current + 1 : activeIndexRef.current - 1);
+      } else {
+        applyTransform(activeIndexRef.current, 0, true);
       }
     },
-    [stepTo],
+    [applyTransform, stepTo],
   );
 
   const trackStyle: React.CSSProperties = {
-    transform: `translate3d(0, calc(-${activeIndex * 100}% + ${dragOffsetPx}px), 0)`,
-    transition: isDragging
-      ? 'none'
-      : `transform ${transitionMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+    transform: `translate3d(0, -${activeIndex * 100}%, 0)`,
+    backfaceVisibility: 'hidden',
+    WebkitBackfaceVisibility: 'hidden',
     willChange: 'transform',
   };
 
   return {
     containerRef,
+    trackRef,
     trackStyle,
     stepTo,
     touchHandlers: {

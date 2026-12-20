@@ -14,6 +14,10 @@ function handleFirstGesture() {
   unlockCallbacks.clear();
 }
 
+export function isAudioUnlocked(): boolean {
+  return userGestureUnlocked;
+}
+
 export function subscribeAudioUnlock(onUnlock: () => void): () => void {
   if (typeof window === 'undefined' || userGestureUnlocked) {
     return () => {};
@@ -31,37 +35,46 @@ export function subscribeAudioUnlock(onUnlock: () => void): () => void {
 }
 
 /**
- * Always plays the active video without stalling on a paused play-button overlay.
- * Attempts unmuted playback first; if the browser blocks unmuted autoplay before
- * the user's first gesture, falls back to muted autoplay so the video still plays
- * automatically as the user scrolls.
+ * Starts the active video immediately with zero tap required.
+ * - If the browser has already unlocked audio via a user gesture, plays unmuted.
+ * - Before the first gesture, starts muted immediately (avoiding the rejection
+ *   delay) so scrolling plays every video on the very first frame, then unmutes
+ *   seamlessly on the first tap/click/keypress.
  */
 export async function playVideoAutomatically(
   video: HTMLVideoElement,
   onFallbackMuted?: () => void,
 ): Promise<boolean> {
   video.volume = 1;
-  video.muted = false;
 
-  try {
-    await video.play();
-    userGestureUnlocked = true;
-    return true;
-  } catch (err) {
-    const isNotAllowed =
-      err instanceof DOMException && err.name === 'NotAllowedError';
-    if (!isNotAllowed) {
-      // Aborted by fast scroll or still buffering; let onCanPlay retry.
-      return !video.muted;
-    }
-
-    // Fallback: play muted so the video never gets stuck paused on scroll.
+  if (!userGestureUnlocked) {
     video.muted = true;
     onFallbackMuted?.();
     try {
       await video.play();
     } catch {
-      // Ignore if still loading or scrolled past; onCanPlay will retry.
+      // Video may still be buffering or scrolled past; onLoadedData/onCanPlay will retry.
+    }
+    return false;
+  }
+
+  video.muted = false;
+  try {
+    await video.play();
+    return true;
+  } catch (err) {
+    const isNotAllowed =
+      err instanceof DOMException && err.name === 'NotAllowedError';
+    if (!isNotAllowed) {
+      return !video.muted;
+    }
+
+    video.muted = true;
+    onFallbackMuted?.();
+    try {
+      await video.play();
+    } catch {
+      // Ignore if still loading; onLoadedData/onCanPlay will retry.
     }
     return false;
   }
