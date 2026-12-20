@@ -1,0 +1,325 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { Session, User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+
+export type InteractionEntityType =
+  | 'post'
+  | 'artist'
+  | 'release'
+  | 'live_event'
+  | 'playlist';
+
+export type InteractionType =
+  | 'like'
+  | 'bookmark'
+  | 'follow'
+  | 'reminder'
+  | 'save';
+
+export interface DbArtist {
+  id: string;
+  slug: string;
+  display_name: string;
+  full_name: string;
+  handle: string;
+  verified: boolean;
+  genre: string;
+  avatar_url: string;
+  followers_label: string;
+  following_count: number;
+  releases_count: number;
+  bio_line_1: string;
+  bio_line_2: string;
+  link_label: string;
+  is_trending: boolean;
+  sort_order: number;
+}
+
+export interface DbPost {
+  id: string;
+  artist_id: string;
+  feed_scope: 'for_you' | 'following' | 'both';
+  title: string;
+  subtitle: string;
+  caption_line_1: string;
+  caption_line_2: string;
+  media_url: string;
+  mobile_media_url: string;
+  track_title: string;
+  duration: string;
+  status: 'published' | 'scheduled' | 'draft';
+  meta_text: string;
+  likes_label: string;
+  comments_label: string;
+  bookmarks_label: string;
+  shares_label: string;
+  views_label: string;
+  object_position: string;
+  tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
+  show_in_studio: boolean;
+  show_in_profile_grid: boolean;
+  sort_order: number;
+}
+
+export interface DbRelease {
+  id: string;
+  artist_id: string;
+  title: string;
+  subtitle: string;
+  release_type: string;
+  year: string;
+  plays_label: string;
+  cover_url: string;
+  is_featured: boolean;
+  sort_order: number;
+}
+
+export interface DbLiveEvent {
+  id: string;
+  artist_id: string;
+  title: string;
+  subtitle: string;
+  status: 'live_now' | 'upcoming' | 'past';
+  date_time_label: string;
+  thumbnail_url: string;
+  viewers_label: string;
+  is_hero: boolean;
+  default_reminder: boolean;
+  sort_order: number;
+}
+
+export interface DbPlaylist {
+  id: string;
+  title: string;
+  curator: string;
+  description: string;
+  mood: string;
+  track_count: number;
+  saves_label: string;
+  cover_url: string;
+  is_community: boolean;
+  is_featured: boolean;
+  sort_order: number;
+}
+
+interface PlazzaDataContextValue {
+  connected: boolean;
+  loading: boolean;
+  session: Session | null;
+  user: User | null;
+  artists: DbArtist[];
+  posts: DbPost[];
+  releases: DbRelease[];
+  liveEvents: DbLiveEvent[];
+  playlists: DbPlaylist[];
+  authModalOpen: boolean;
+  setAuthModalOpen: (open: boolean) => void;
+  hasInteraction: (
+    entityType: InteractionEntityType,
+    entityId: string,
+    interactionType: InteractionType,
+  ) => boolean;
+  toggleInteraction: (
+    entityType: InteractionEntityType,
+    entityId: string,
+    interactionType: InteractionType,
+  ) => Promise<void>;
+  refreshCatalog: () => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const PlazzaDataContext = createContext<PlazzaDataContextValue | null>(null);
+
+function makeKey(
+  entityType: InteractionEntityType,
+  entityId: string,
+  interactionType: InteractionType,
+) {
+  return `${entityType}:${entityId}:${interactionType}`;
+}
+
+export function PlazzaDataProvider({ children }: { children: ReactNode }) {
+  const [connected, setConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<Session | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [artists, setArtists] = useState<DbArtist[]>([]);
+  const [posts, setPosts] = useState<DbPost[]>([]);
+  const [releases, setReleases] = useState<DbRelease[]>([]);
+  const [liveEvents, setLiveEvents] = useState<DbLiveEvent[]>([]);
+  const [playlists, setPlaylists] = useState<DbPlaylist[]>([]);
+  const [interactions, setInteractions] = useState<Set<string>>(() => new Set());
+
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const [artistsRes, postsRes, releasesRes, liveRes, playlistsRes] =
+        await Promise.all([
+          supabase.from('artists').select('*').order('sort_order'),
+          supabase.from('posts').select('*').order('sort_order'),
+          supabase.from('releases').select('*').order('sort_order'),
+          supabase.from('live_events').select('*').order('sort_order'),
+          supabase.from('playlists').select('*').order('sort_order'),
+        ]);
+
+      if (
+        !artistsRes.error &&
+        !postsRes.error &&
+        !releasesRes.error &&
+        !liveRes.error &&
+        !playlistsRes.error
+      ) {
+        setArtists((artistsRes.data as DbArtist[]) ?? []);
+        setPosts((postsRes.data as DbPost[]) ?? []);
+        setReleases((releasesRes.data as DbRelease[]) ?? []);
+        setLiveEvents((liveRes.data as DbLiveEvent[]) ?? []);
+        setPlaylists((playlistsRes.data as DbPlaylist[]) ?? []);
+        setConnected(true);
+      }
+    } catch {
+      // Keep local fallback data if offline
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadInteractions = useCallback(async (userId: string) => {
+    const { data, error } = await supabase
+      .from('user_interactions')
+      .select('entity_type, entity_id, interaction_type')
+      .eq('user_id', userId);
+
+    if (!error && data) {
+      const next = new Set<string>();
+      for (const row of data) {
+        next.add(
+          makeKey(
+            row.entity_type as InteractionEntityType,
+            row.entity_id as string,
+            row.interaction_type as InteractionType,
+          ),
+        );
+      }
+      setInteractions(next);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCatalog();
+
+    void supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      if (data.session?.user) {
+        void loadInteractions(data.session.user.id);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        setSession(nextSession);
+        if (nextSession?.user) {
+          void loadInteractions(nextSession.user.id);
+        } else {
+          setInteractions(new Set());
+        }
+      },
+    );
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [refreshCatalog, loadInteractions]);
+
+  const hasInteraction = useCallback(
+    (
+      entityType: InteractionEntityType,
+      entityId: string,
+      interactionType: InteractionType,
+    ) => interactions.has(makeKey(entityType, entityId, interactionType)),
+    [interactions],
+  );
+
+  const toggleInteraction = useCallback(
+    async (
+      entityType: InteractionEntityType,
+      entityId: string,
+      interactionType: InteractionType,
+    ) => {
+      const key = makeKey(entityType, entityId, interactionType);
+      const currentlyOn = interactions.has(key);
+
+      // Optimistic local update for responsive UI
+      setInteractions((prev) => {
+        const next = new Set(prev);
+        if (currentlyOn) next.delete(key);
+        else next.add(key);
+        return next;
+      });
+
+      if (!session?.user) {
+        return;
+      }
+
+      if (currentlyOn) {
+        await supabase
+          .from('user_interactions')
+          .delete()
+          .eq('user_id', session.user.id)
+          .eq('entity_type', entityType)
+          .eq('entity_id', entityId)
+          .eq('interaction_type', interactionType);
+      } else {
+        await supabase.from('user_interactions').insert({
+          user_id: session.user.id,
+          entity_type: entityType,
+          entity_id: entityId,
+          interaction_type: interactionType,
+        });
+      }
+    },
+    [interactions, session],
+  );
+
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+  }, []);
+
+  return (
+    <PlazzaDataContext.Provider
+      value={{
+        connected,
+        loading,
+        session,
+        user: session?.user ?? null,
+        artists,
+        posts,
+        releases,
+        liveEvents,
+        playlists,
+        authModalOpen,
+        setAuthModalOpen,
+        hasInteraction,
+        toggleInteraction,
+        refreshCatalog,
+        signOut,
+      }}
+    >
+      {children}
+    </PlazzaDataContext.Provider>
+  );
+}
+
+export function usePlazzaData() {
+  const ctx = useContext(PlazzaDataContext);
+  if (!ctx) {
+    throw new Error('usePlazzaData must be used inside PlazzaDataProvider');
+  }
+  return ctx;
+}

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
+import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopDiscoverViewProps {
   feedMode: 'for-you' | 'following';
@@ -178,13 +179,48 @@ export function DesktopDiscoverView({
   feedMode,
   onOpenProfile,
 }: DesktopDiscoverViewProps) {
-  const posts = feedMode === 'following' ? FOLLOWING_POSTS : FOR_YOU_POSTS;
+  const {
+    posts: dbPosts,
+    artists: dbArtists,
+    hasInteraction,
+    toggleInteraction,
+  } = usePlazzaData();
+
+  const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
+  const livePosts: DesktopFeedPost[] = dbPosts
+    .filter((p) => {
+      if (p.status !== 'published') return false;
+      if (feedMode === 'following') {
+        return p.feed_scope === 'following' || p.feed_scope === 'both';
+      }
+      return p.feed_scope === 'for_you' || p.feed_scope === 'both';
+    })
+    .map((p) => {
+      const artist = artistMap.get(p.artist_id);
+      return {
+        id: p.id,
+        artistName: artist?.full_name ?? 'PLAZZA Artist',
+        verified: artist?.verified ?? true,
+        subtitle: p.subtitle || p.title,
+        avatarUrl: artist?.avatar_url ?? p.mobile_media_url,
+        mediaUrl: p.media_url,
+        likes: p.likes_label,
+        comments: p.comments_label,
+        bookmarks: p.bookmarks_label,
+        shares: p.shares_label,
+        tags: Array.isArray(p.tags) ? p.tags : [],
+      };
+    });
+
+  const posts =
+    livePosts.length > 0
+      ? livePosts
+      : feedMode === 'following'
+        ? FOLLOWING_POSTS
+        : FOR_YOU_POSTS;
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
-  const [bookmarkedIds, setBookmarkedIds] = useState<Record<string, boolean>>({});
-  const [followedIds, setFollowedIds] = useState<Record<string, boolean>>({});
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(28);
 
@@ -243,13 +279,6 @@ export function DesktopDiscoverView({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  const toggle = (
-    setter: React.Dispatch<React.SetStateAction<Record<string, boolean>>>,
-    id: string,
-  ) => {
-    setter((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
   return (
     <div className="relative h-full w-full">
       {/* Vertical Snap-Scroll Feed Container */}
@@ -260,9 +289,9 @@ export function DesktopDiscoverView({
       >
         {posts.map((post, idx) => {
           const isCurrent = idx === activeIndex;
-          const isLiked = Boolean(likedIds[post.id]);
-          const isBookmarked = Boolean(bookmarkedIds[post.id]);
-          const isFollowed = Boolean(followedIds[post.id]);
+          const isLiked = hasInteraction('post', post.id, 'like');
+          const isBookmarked = hasInteraction('post', post.id, 'bookmark');
+          const isFollowed = hasInteraction('artist', post.artistName, 'follow');
           const barWidth = isCurrent ? progress : 24;
 
           return (
@@ -382,7 +411,7 @@ export function DesktopDiscoverView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => toggle(setFollowedIds, post.id)}
+                      onClick={() => void toggleInteraction('artist', post.artistName, 'follow')}
                       aria-label={isFollowed ? 'Following artist' : 'Follow artist'}
                       className={`absolute -bottom-2 left-1/2 flex h-[20px] w-[20px] -translate-x-1/2 items-center justify-center rounded-full border border-[#09090B] shadow-[0_0_10px_rgba(255,107,26,0.6)] transition-transform active:scale-90 ${
                         isFollowed ? 'bg-white text-[#09090B]' : 'bg-[#FF6B1A] text-white'
@@ -394,7 +423,7 @@ export function DesktopDiscoverView({
 
                   <button
                     type="button"
-                    onClick={() => toggle(setLikedIds, post.id)}
+                    onClick={() => void toggleInteraction('post', post.id, 'like')}
                     aria-label={isLiked ? 'Unlike video' : 'Like video'}
                     className="flex flex-col items-center gap-1 transition-transform active:scale-90"
                   >
@@ -425,7 +454,7 @@ export function DesktopDiscoverView({
 
                   <button
                     type="button"
-                    onClick={() => toggle(setBookmarkedIds, post.id)}
+                    onClick={() => void toggleInteraction('post', post.id, 'bookmark')}
                     aria-label={isBookmarked ? 'Remove bookmark' : 'Save video'}
                     className="flex flex-col items-center gap-1 transition-transform active:scale-90"
                   >

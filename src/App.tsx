@@ -14,6 +14,8 @@ import { DesktopLiveView } from './components/desktop/DesktopLiveView';
 import { DesktopProfileView } from './components/desktop/DesktopProfileView';
 import { DesktopStudioView } from './components/desktop/DesktopStudioView';
 import { DesktopCommunityPlaylistsView } from './components/desktop/DesktopCommunityPlaylistsView';
+import { AuthModal } from './components/auth/AuthModal';
+import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { StudioPage } from './pages/StudioPage';
@@ -21,6 +23,7 @@ import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 
 export function App() {
+  const { user, setAuthModalOpen, connected } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
   const [desktopNav, setDesktopNav] = useState<DesktopNavId>('for-you');
   const [profileInitialTab, setProfileInitialTab] =
@@ -161,7 +164,21 @@ export function App() {
         />
 
         {/* Top-Right Floating Profile & Bell Controls */}
-        <div className="absolute right-6 top-5 z-30 flex items-center gap-4">
+        <div className="absolute right-6 top-5 z-30 flex items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#141418]/85 px-3 py-1.5 text-[12px] font-medium text-[#E5E5EA] backdrop-blur-md transition-colors hover:border-[#FF7A1A]/60 hover:text-white"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                connected ? 'bg-[#34D399]' : 'bg-[#FF7A1A]'
+              }`}
+              title={connected ? 'Connected to Supabase' : 'Connecting...'}
+            />
+            <span>{user ? user.email?.split('@')[0] : 'Sign In'}</span>
+          </button>
+
           <button
             type="button"
             aria-label="Notifications"
@@ -224,6 +241,7 @@ export function App() {
           )}
         </main>
       </div>
+      <AuthModal />
     </>
   );
 }

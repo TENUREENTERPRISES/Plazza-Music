@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { TabId } from '../../types/plazza';
 import { SectionHeader } from '../ui/SectionHeader';
+import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopCommunityPlaylistsViewProps {
   onNavigate: (tab: TabId) => void;
@@ -105,15 +106,29 @@ const COMMUNITY_PLAYLISTS: CommunityPlaylist[] = [
 export function DesktopCommunityPlaylistsView({
   onNavigate,
 }: DesktopCommunityPlaylistsViewProps) {
+  const { playlists: dbPlaylists, hasInteraction, toggleInteraction } = usePlazzaData();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMood, setSelectedMood] = useState('All');
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>({
-    'cp-1': true,
-  });
+
+  const liveCommunity: CommunityPlaylist[] = dbPlaylists
+    .filter((p) => p.is_community && !p.is_featured)
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      curator: p.curator,
+      mood: p.mood,
+      tracks: p.track_count,
+      saves: p.saves_label,
+      coverUrl: p.cover_url,
+      description: p.description,
+    }));
+
+  const sourcePlaylists =
+    liveCommunity.length > 0 ? liveCommunity : COMMUNITY_PLAYLISTS;
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return COMMUNITY_PLAYLISTS.filter((pl) => {
+    return sourcePlaylists.filter((pl) => {
       const matchesMood = selectedMood === 'All' || pl.mood === selectedMood;
       const matchesQuery =
         !q ||
@@ -122,11 +137,13 @@ export function DesktopCommunityPlaylistsView({
         pl.mood.toLowerCase().includes(q);
       return matchesMood && matchesQuery;
     });
-  }, [searchQuery, selectedMood]);
+  }, [searchQuery, selectedMood, sourcePlaylists]);
 
   const toggleSave = (id: string) => {
-    setSavedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    void toggleInteraction('playlist', id, 'save');
   };
+
+  const isPlaylistSaved = (id: string) => hasInteraction('playlist', id, 'save');
 
   return (
     <div className="no-scrollbar h-full w-full overflow-y-auto">
@@ -215,15 +232,15 @@ export function DesktopCommunityPlaylistsView({
                 type="button"
                 onClick={() => toggleSave(FEATURED_PLAYLIST.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium backdrop-blur-sm transition-colors ${
-                  savedIds[FEATURED_PLAYLIST.id]
+                  isPlaylistSaved(FEATURED_PLAYLIST.id)
                     ? 'border border-[#FF7A1A]/75 bg-[#FF7A1A]/20 text-[#FFD2B0]'
                     : 'border border-white/20 bg-white/10 text-white hover:bg-white/15'
                 }`}
               >
                 <Bookmark
-                  className={`h-3.5 w-3.5 ${savedIds[FEATURED_PLAYLIST.id] ? 'fill-[#FF7A1A] text-[#FF7A1A]' : ''}`}
+                  className={`h-3.5 w-3.5 ${isPlaylistSaved(FEATURED_PLAYLIST.id) ? 'fill-[#FF7A1A] text-[#FF7A1A]' : ''}`}
                 />
-                {savedIds[FEATURED_PLAYLIST.id] ? 'Saved' : `Save · ${FEATURED_PLAYLIST.saves}`}
+                {isPlaylistSaved(FEATURED_PLAYLIST.id) ? 'Saved' : `Save · ${FEATURED_PLAYLIST.saves}`}
               </button>
               <span className="text-[12px] text-[#B4B4BE]">
                 {FEATURED_PLAYLIST.curator} · {FEATURED_PLAYLIST.tracks} tracks
@@ -237,7 +254,7 @@ export function DesktopCommunityPlaylistsView({
           <SectionHeader title={`Curated by the Community (${filtered.length})`} />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {filtered.map((pl) => {
-              const isSaved = Boolean(savedIds[pl.id]);
+              const isSaved = isPlaylistSaved(pl.id);
               return (
                 <div
                   key={pl.id}

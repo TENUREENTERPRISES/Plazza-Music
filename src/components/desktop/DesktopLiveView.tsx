@@ -9,6 +9,7 @@ import type { LiveEventItem, LiveTabId } from '../../types/plazza';
 import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { SectionHeader } from '../ui/SectionHeader';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
+import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 const LIVE_TABS = [
   { id: 'live-now' as const, label: 'Live Now' },
@@ -41,19 +42,43 @@ const EXTRA_UPCOMING_SHOWS: LiveEventItem[] = [
 ];
 
 export function DesktopLiveView() {
+  const { liveEvents: dbEvents, hasInteraction, toggleInteraction } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<LiveTabId>('live-now');
   const [isWatchingHero, setIsWatchingHero] = useState(false);
-  const [upcomingEvents, setUpcomingEvents] = useState<LiveEventItem[]>([
-    ...UPCOMING_LIVE_EVENTS,
-    ...EXTRA_UPCOMING_SHOWS,
-  ]);
+
+  const dbUpcoming: LiveEventItem[] = dbEvents
+    .filter((ev) => ev.status === 'upcoming')
+    .map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      dateTime: ev.date_time_label,
+      thumbnailUrl: ev.thumbnail_url,
+      reminderSet: ev.default_reminder || hasInteraction('live_event', ev.id, 'reminder'),
+    }));
+
+  const dbPast: LiveEventItem[] = dbEvents
+    .filter((ev) => ev.status === 'past')
+    .map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      dateTime: ev.date_time_label,
+      thumbnailUrl: ev.thumbnail_url,
+      reminderSet: false,
+      viewers: ev.viewers_label,
+    }));
+
+  const upcomingEvents =
+    dbUpcoming.length > 0
+      ? dbUpcoming
+      : [...UPCOMING_LIVE_EVENTS, ...EXTRA_UPCOMING_SHOWS].map((ev) => ({
+          ...ev,
+          reminderSet: ev.reminderSet || hasInteraction('live_event', ev.id, 'reminder'),
+        }));
+
+  const pastEvents = dbPast.length > 0 ? dbPast : PAST_LIVE_EVENTS;
 
   const toggleReminder = (id: string) => {
-    setUpcomingEvents((prev) =>
-      prev.map((ev) =>
-        ev.id === id ? { ...ev, reminderSet: !ev.reminderSet } : ev,
-      ),
-    );
+    void toggleInteraction('live_event', id, 'reminder');
   };
 
   return (
@@ -245,7 +270,7 @@ export function DesktopLiveView() {
           <section className="space-y-3">
             <SectionHeader title="Recent Replays" />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {PAST_LIVE_EVENTS.map((ev) => (
+              {pastEvents.map((ev) => (
                 <div
                   key={ev.id}
                   className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95"
