@@ -9,6 +9,8 @@ import {
   Music2,
   Plus,
   Star,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
@@ -222,6 +224,7 @@ export function DesktopDiscoverView({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(28);
 
   // Reset scroll to top when switching between For You / Following
@@ -315,14 +318,48 @@ export function DesktopDiscoverView({
                   className="relative h-full aspect-[9/16] max-w-[440px] cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.14] bg-[#0B0B0D] shadow-[0_28px_90px_rgba(0,0,0,0.85),0_0_55px_rgba(255,107,26,0.14)] outline-none"
                 >
                   {/\.(mp4|webm|mov)(\?.*)?$/i.test(post.mediaUrl) ? (
-                    <video
-                      src={post.mediaUrl}
-                      autoPlay={isCurrent && isPlaying}
-                      loop
-                      muted
-                      playsInline
-                      className="h-full w-full object-cover object-center"
-                    />
+                    <>
+                      <video
+                        src={post.mediaUrl}
+                        autoPlay={isCurrent && isPlaying}
+                        loop
+                        muted={isMuted || !isCurrent}
+                        playsInline
+                        ref={(el) => {
+                          if (!el) return;
+                          if (isCurrent && isPlaying) {
+                            el.muted = isMuted;
+                            const p = el.play();
+                            if (p && typeof p.catch === 'function') {
+                              p.catch(() => {
+                                // Autoplay with sound blocked before first gesture:
+                                // play muted smoothly until user taps sound toggle.
+                                el.muted = true;
+                                void el.play().catch(() => {});
+                              });
+                            }
+                          } else {
+                            el.pause();
+                          }
+                        }}
+                        className="h-full w-full object-cover object-center"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsMuted((m) => !m);
+                        }}
+                        aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                        className="absolute right-3.5 top-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md transition-colors hover:border-[#FF7A1A]/70 hover:bg-black/75 active:scale-95"
+                      >
+                        {isMuted ? (
+                          <VolumeX className="h-4 w-4 text-[#FF9B4A]" />
+                        ) : (
+                          <Volume2 className="h-4 w-4 text-white" />
+                        )}
+                      </button>
+                    </>
                   ) : (
                     <img
                       src={post.mediaUrl}

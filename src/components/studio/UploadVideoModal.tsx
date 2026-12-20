@@ -488,7 +488,6 @@ export function UploadVideoModal() {
                   <video
                     src={previewUrl}
                     controls
-                    muted
                     className="max-h-[210px] w-full rounded-xl bg-black object-contain"
                   />
                   <div className="flex items-center justify-center gap-4 text-[12px]">
