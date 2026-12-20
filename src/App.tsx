@@ -96,36 +96,46 @@ export function App() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          {/* Left soft glowing amber stage light bank */}
+          {/* Left glowing amber stage light bank (3×2 bokeh bulbs) */}
           <div
-            className="absolute -left-[4%] top-[22%] h-[320px] w-[360px] rounded-full opacity-45 blur-[82px]"
+            className="absolute left-[18%] top-[20%] h-[340px] w-[380px] rounded-full opacity-55 blur-[76px]"
             style={{
               background:
-                'radial-gradient(circle, rgba(255,112,26,0.75) 0%, rgba(229,82,8,0.28) 45%, rgba(6,6,7,0) 75%)',
+                'radial-gradient(circle, rgba(255,112,26,0.8) 0%, rgba(229,82,8,0.32) 48%, rgba(6,6,7,0) 75%)',
             }}
           />
+          <div className="absolute left-[22%] top-[23%] grid -rotate-[12deg] grid-cols-3 gap-2.5 opacity-60 blur-[14px]">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span
+                key={`lb-${i}`}
+                className="h-[52px] w-[52px] rounded-full"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,190,120,0.95) 0%, rgba(255,118,32,0.85) 50%, rgba(229,82,8,0.2) 85%, transparent 100%)',
+                }}
+              />
+            ))}
+          </div>
+          {/* Right glowing amber stage light bank (3×2 bokeh bulbs) */}
           <div
-            className="absolute left-[22%] top-[24%] h-[210px] w-[210px] -rotate-12 rounded-3xl opacity-35 blur-[36px]"
+            className="absolute right-[4%] top-[19%] h-[360px] w-[420px] rounded-full opacity-60 blur-[80px]"
             style={{
               background:
-                'radial-gradient(circle at 25% 28%, rgba(255,155,74,0.95) 0 18%, transparent 32%), radial-gradient(circle at 60% 24%, rgba(255,130,46,0.95) 0 18%, transparent 32%), radial-gradient(circle at 30% 62%, rgba(255,122,26,0.9) 0 18%, transparent 32%), radial-gradient(circle at 66% 58%, rgba(229,82,8,0.9) 0 18%, transparent 32%)',
+                'radial-gradient(circle, rgba(255,118,32,0.85) 0%, rgba(229,82,8,0.34) 48%, rgba(6,6,7,0) 75%)',
             }}
           />
-          {/* Right soft glowing amber stage light bank */}
-          <div
-            className="absolute right-[4%] top-[20%] h-[340px] w-[420px] rounded-full opacity-50 blur-[85px]"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(255,118,32,0.8) 0%, rgba(229,82,8,0.3) 48%, rgba(6,6,7,0) 75%)',
-            }}
-          />
-          <div
-            className="absolute right-[10%] top-[23%] h-[220px] w-[240px] rotate-12 rounded-3xl opacity-45 blur-[34px]"
-            style={{
-              background:
-                'radial-gradient(circle at 24% 28%, rgba(255,165,92,0.95) 0 18%, transparent 32%), radial-gradient(circle at 58% 26%, rgba(255,138,56,0.95) 0 18%, transparent 32%), radial-gradient(circle at 78% 24%, rgba(255,115,29,0.85) 0 16%, transparent 30%), radial-gradient(circle at 28% 64%, rgba(255,125,36,0.9) 0 18%, transparent 32%), radial-gradient(circle at 62% 62%, rgba(229,82,8,0.9) 0 18%, transparent 32%)',
-            }}
-          />
+          <div className="absolute right-[10%] top-[22%] grid rotate-[11deg] grid-cols-3 gap-3 opacity-70 blur-[14px]">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <span
+                key={`rb-${i}`}
+                className="h-[58px] w-[58px] rounded-full"
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255,195,125,0.98) 0%, rgba(255,122,36,0.88) 52%, rgba(229,82,8,0.22) 85%, transparent 100%)',
+                }}
+              />
+            ))}
+          </div>
           {/* Subtle dark radial vignette */}
           <div
             className="absolute inset-0"
