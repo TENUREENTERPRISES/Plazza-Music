@@ -15,6 +15,7 @@ import { PlazzaLogo } from '../components/ui/PlazzaLogo';
 import { VerifiedBadge } from '../components/ui/VerifiedBadge';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
 import { AudioPlayerBar } from '../components/ui/AudioPlayerBar';
+import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface DiscoverPageProps {
   onNavigate: (tab: TabId) => void;
@@ -23,6 +24,7 @@ interface DiscoverPageProps {
 type FeedMode = 'discover' | 'following';
 
 export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
+  const { refreshCatalog } = usePlazzaData();
   const [feedMode, setFeedMode] = useState<FeedMode>('discover');
   const [items, setItems] = useState<DiscoverItem[]>(DISCOVER_ITEMS);
   const [playingId, setPlayingId] = useState<string>(DISCOVER_ITEMS[0].id);
@@ -59,7 +61,10 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setFeedMode('discover')}
+              onClick={() => {
+                setFeedMode('discover');
+                void refreshCatalog();
+              }}
               className={`rounded-full px-3 py-1 text-[13px] font-semibold transition-all ${
                 feedMode === 'discover'
                   ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'

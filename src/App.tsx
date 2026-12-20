@@ -26,8 +26,14 @@ import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 
 export function App() {
-  const { user, currentArtist, setAuthModalOpen, setViewingArtistId, connected } =
-    usePlazzaData();
+  const {
+    user,
+    currentArtist,
+    setAuthModalOpen,
+    setViewingArtistId,
+    refreshCatalog,
+    connected,
+  } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
   const [desktopNav, setDesktopNav] = useState<DesktopNavId>('for-you');
   const [profileInitialTab, setProfileInitialTab] =
@@ -38,6 +44,7 @@ export function App() {
     setDesktopNav(nav);
     if (nav === 'for-you' || nav === 'following') {
       setActiveTab('discover');
+      void refreshCatalog();
     } else if (nav === 'explore') {
       setActiveTab('explore');
     } else if (nav === 'live') {
@@ -69,8 +76,10 @@ export function App() {
 
   const handleMobileNavigate = (tab: TabId) => {
     setActiveTab(tab);
-    if (tab === 'discover') setDesktopNav('for-you');
-    else if (tab === 'explore') setDesktopNav('explore');
+    if (tab === 'discover') {
+      setDesktopNav('for-you');
+      void refreshCatalog();
+    } else if (tab === 'explore') setDesktopNav('explore');
     else if (tab === 'studio') setDesktopNav('studio');
     else if (tab === 'live') setDesktopNav('live');
     else if (tab === 'profile') {
