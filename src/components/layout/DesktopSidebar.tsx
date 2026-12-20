@@ -20,6 +20,7 @@ export type DesktopNavId =
   | 'following'
   | 'explore'
   | 'live'
+  | 'community-playlists'
   | 'liked'
   | 'playlists'
   | 'saved'
@@ -45,6 +46,7 @@ const DISCOVER_ITEMS: SidebarItemConfig[] = [
   { id: 'following', label: 'Following', icon: Users },
   { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'live', label: 'Live', icon: Radio },
+  { id: 'community-playlists', label: 'Community Playlists', icon: ListMusic },
 ];
 
 const YOUR_MUSIC_ITEMS: SidebarItemConfig[] = [

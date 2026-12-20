@@ -13,6 +13,7 @@ import { DesktopExploreView } from './components/desktop/DesktopExploreView';
 import { DesktopLiveView } from './components/desktop/DesktopLiveView';
 import { DesktopProfileView } from './components/desktop/DesktopProfileView';
 import { DesktopStudioView } from './components/desktop/DesktopStudioView';
+import { DesktopCommunityPlaylistsView } from './components/desktop/DesktopCommunityPlaylistsView';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { StudioPage } from './pages/StudioPage';
@@ -194,6 +195,8 @@ export function App() {
               feedMode={desktopNav}
               onOpenProfile={() => handleDesktopSelect('profile')}
             />
+          ) : desktopNav === 'community-playlists' ? (
+            <DesktopCommunityPlaylistsView onNavigate={handleMobileNavigate} />
           ) : activeTab === 'explore' ? (
             <DesktopExploreView
               searchQuery={desktopSearch}
