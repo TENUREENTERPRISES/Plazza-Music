@@ -109,40 +109,37 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       };
     });
 
+  const activeItemId = displayedItems[activeIndex]?.id ?? '';
+
   // Strictly play audio for the single active video only
   useEffect(() => {
-    displayedItems.forEach((item, idx) => {
-      const video = videoRefs.current[item.id];
+    Object.entries(videoRefs.current).forEach(([id, video]) => {
       if (!video) return;
-      if (idx !== activeIndex) {
-        video.pause();
+      if (id !== activeItemId) {
+        if (!video.paused) video.pause();
         video.muted = true;
-        try {
-          video.currentTime = 0;
-        } catch {
-          // Ignore seek errors before metadata loads
-        }
       }
     });
-    const activeItem = displayedItems[activeIndex];
-    if (!activeItem) return;
-    const activeVideo = videoRefs.current[activeItem.id];
+    if (!activeItemId) return;
+    const activeVideo = videoRefs.current[activeItemId];
     if (!activeVideo) return;
     if (isPlaying) {
       activeVideo.volume = 1;
       activeVideo.muted = isMuted;
-      const p = activeVideo.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          activeVideo.muted = true;
-          setIsMuted(true);
-          void activeVideo.play().catch(() => {});
-        });
+      if (activeVideo.paused) {
+        const p = activeVideo.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            activeVideo.muted = true;
+            setIsMuted(true);
+            void activeVideo.play().catch(() => {});
+          });
+        }
       }
-    } else {
+    } else if (!activeVideo.paused) {
       activeVideo.pause();
     }
-  }, [activeIndex, isPlaying, isMuted, displayedItems]);
+  }, [activeItemId, isPlaying, isMuted]);
 
   useEffect(() => {
     return () => {
@@ -310,12 +307,13 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                     <video
                       src={item.mediaUrl}
                       loop
-                      muted={!isCurrent || isMuted}
                       playsInline
+                      preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
+                      muted={!isCurrent || isMuted}
                       ref={(el) => {
                         videoRefs.current[item.id] = el;
                       }}
-                      className="absolute inset-0 h-full w-full object-cover object-center"
+                      className="absolute inset-0 h-full w-full object-cover object-center [transform:translateZ(0)]"
                     />
                     <button
                       type="button"

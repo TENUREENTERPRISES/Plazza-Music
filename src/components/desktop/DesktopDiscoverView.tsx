@@ -214,7 +214,8 @@ export function DesktopDiscoverView({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
-  const [progress, setProgress] = useState(28);
+  const [progress, setProgress] = useState(0);
+  const activePostId = posts[activeIndex]?.id ?? '';
 
   // Jump directly to a post clicked from Search, Explore, or Profile
   useEffect(() => {
@@ -244,43 +245,38 @@ export function DesktopDiscoverView({
     }
   }, [activeIndex, posts.length, hasMorePosts, feedMode, loadMorePosts]);
 
-  // Strictly enforce: ONLY the single currently active video can play audio.
-  // Stop & silence the previous video immediately, then start the new one cleanly.
+  // Strictly enforce: ONLY the single currently active video plays.
+  // Dependent only on primitive activePostId / isPlaying / isMuted to prevent re-render glitches.
   useEffect(() => {
-    posts.forEach((post, idx) => {
-      const video = videoRefs.current[post.id];
+    Object.entries(videoRefs.current).forEach(([id, video]) => {
       if (!video) return;
-      if (idx !== activeIndex) {
-        video.pause();
+      if (id !== activePostId) {
+        if (!video.paused) video.pause();
         video.muted = true;
-        try {
-          video.currentTime = 0;
-        } catch {
-          // Ignore seek errors before metadata loads
-        }
       }
     });
 
-    const activePost = posts[activeIndex];
-    if (!activePost) return;
-    const activeVideo = videoRefs.current[activePost.id];
+    if (!activePostId) return;
+    const activeVideo = videoRefs.current[activePostId];
     if (!activeVideo) return;
 
     if (isPlaying) {
       activeVideo.volume = 1;
       activeVideo.muted = isMuted;
-      const p = activeVideo.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          activeVideo.muted = true;
-          setIsMuted(true);
-          void activeVideo.play().catch(() => {});
-        });
+      if (activeVideo.paused) {
+        const p = activeVideo.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            activeVideo.muted = true;
+            setIsMuted(true);
+            void activeVideo.play().catch(() => {});
+          });
+        }
       }
-    } else {
+    } else if (!activeVideo.paused) {
       activeVideo.pause();
     }
-  }, [activeIndex, isPlaying, isMuted, posts]);
+  }, [activePostId, isPlaying, isMuted]);
 
   // Pause & mute every video when leaving the feed view (e.g., switching tabs)
   useEffect(() => {
@@ -297,21 +293,23 @@ export function DesktopDiscoverView({
   // Reset scroll to top when switching between For You / Following
   useEffect(() => {
     setActiveIndex(0);
-    setProgress(28);
+    setProgress(0);
     setIsPlaying(true);
     if (scrollRef.current) {
       scrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [feedMode]);
 
-  // Smooth progress animation for the active video
+  // Only run fallback progress timer for static image cards (videos drive progress via onTimeUpdate)
+  const activeMediaUrl = posts[activeIndex]?.mediaUrl ?? '';
+  const isActiveVideo = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(activeMediaUrl);
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || isActiveVideo) return;
     const timer = window.setInterval(() => {
-      setProgress((prev) => (prev >= 100 ? 0 : prev + 0.5));
-    }, 180);
+      setProgress((prev) => (prev >= 100 ? 0 : prev + 1.2));
+    }, 500);
     return () => window.clearInterval(timer);
-  }, [isPlaying, activeIndex]);
+  }, [isPlaying, isActiveVideo, activePostId]);
 
   const scrollToIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(posts.length - 1, index));
@@ -372,7 +370,7 @@ export function DesktopDiscoverView({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto scroll-smooth"
+        className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto"
       >
         {posts.map((post, idx) => {
           const isCurrent = idx === activeIndex;
@@ -406,12 +404,20 @@ export function DesktopDiscoverView({
                       <video
                         src={post.mediaUrl}
                         loop
-                        muted={!isCurrent || isMuted}
                         playsInline
+                        preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
+                        muted={!isCurrent || isMuted}
+                        onTimeUpdate={(e) => {
+                          if (!isCurrent) return;
+                          const vid = e.currentTarget;
+                          if (vid.duration > 0) {
+                            setProgress((vid.currentTime / vid.duration) * 100);
+                          }
+                        }}
                         ref={(el) => {
                           videoRefs.current[post.id] = el;
                         }}
-                        className="h-full w-full object-cover object-center"
+                        className="h-full w-full object-cover object-center [transform:translateZ(0)]"
                       />
                       <button
                         type="button"

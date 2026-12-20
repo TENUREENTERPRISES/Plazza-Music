@@ -13,17 +13,27 @@ export function isVideoUrl(url: string) {
 
 export function MediaThumb({ src, alt, className = '', style }: MediaThumbProps) {
   if (isVideoUrl(src)) {
+    const thumbSrc = src.includes('#') ? src : `${src}#t=0.001`;
     return (
       <video
-        src={src}
+        src={thumbSrc}
         muted
         playsInline
         preload="metadata"
         style={style}
-        className={className}
+        className={`${className} [transform:translateZ(0)]`}
       />
     );
   }
 
-  return <img src={src} alt={alt} style={style} className={className} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      style={style}
+      className={className}
+    />
+  );
 }
