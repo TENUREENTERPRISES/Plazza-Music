@@ -175,7 +175,7 @@ export function App() {
         {/* Ambient Fiery Orange Stage-Light Bokeh Background */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
+          className="pointer-events-none absolute inset-0 overflow-hidden will-change-transform [transform:translateZ(0)] [contain:strict]"
         >
           {/* Left glowing amber stage light bank (3×2 bokeh bulbs) */}
           <div

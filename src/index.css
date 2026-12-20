@@ -39,6 +39,28 @@
   display: none;
 }
 
+.plazza-feed-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.plazza-feed-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.plazza-feed-slide {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  contain: layout style paint;
+}
+
 .safe-pb {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
 }

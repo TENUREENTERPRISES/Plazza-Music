@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Music2, Pause, Play } from 'lucide-react';
 
 interface AudioPlayerBarProps {
@@ -7,14 +8,14 @@ interface AudioPlayerBarProps {
   onTogglePlay: () => void;
 }
 
-export function AudioPlayerBar({
+export const AudioPlayerBar = memo(function AudioPlayerBar({
   title,
   artist,
   isPlaying,
   onTogglePlay,
 }: AudioPlayerBarProps) {
   return (
-    <div className="flex h-[42px] w-full items-center justify-between rounded-xl border border-white/[0.12] bg-[#101014]/75 px-3 backdrop-blur-md">
+    <div className="flex h-[42px] w-full items-center justify-between rounded-xl border border-white/[0.12] bg-[#101014]/88 px-3">
       <div className="flex min-w-0 items-center gap-2">
         <Music2 className="h-3.5 w-3.5 shrink-0 text-[#E5E5EA]" strokeWidth={2} />
         <span className="truncate text-[12.5px] font-medium text-[#F4F4F6]">
@@ -37,4 +38,4 @@ export function AudioPlayerBar({
       </button>
     </div>
   );
-}
+});

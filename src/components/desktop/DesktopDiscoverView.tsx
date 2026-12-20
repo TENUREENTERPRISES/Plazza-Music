@@ -1,45 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
-  Bookmark,
-  ChevronDown,
-  ChevronUp,
-  Forward,
-  Heart,
-  MessageCircleMore,
-  Music2,
-  Play,
-  Plus,
-  Star,
-  Trash2,
-} from 'lucide-react';
-import { VerifiedBadge } from '../ui/VerifiedBadge';
-import { PlazzaLogo } from '../ui/PlazzaLogo';
-import { isVideoUrl } from '../ui/MediaThumb';
+  DesktopFeedCard,
+  type DesktopFeedPost,
+} from './DesktopFeedCard';
 import {
   playVideoAutomatically,
   subscribeAudioUnlock,
 } from '../../lib/videoAutoplay';
-import { useSingleStepFeed } from '../../hooks/useSingleStepFeed';
+import { useFeedSnapObserver } from '../../hooks/useFeedSnapObserver';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopDiscoverViewProps {
   feedMode: 'for-you' | 'following';
   onOpenProfile: (artistId?: string) => void;
-}
-
-interface DesktopFeedPost {
-  id: string;
-  artistId: string;
-  artistName: string;
-  verified: boolean;
-  subtitle: string;
-  avatarUrl: string;
-  mediaUrl: string;
-  likes: string;
-  comments: string;
-  bookmarks: string;
-  shares: string;
-  tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
 }
 
 const FOR_YOU_POSTS: DesktopFeedPost[] = [
@@ -60,6 +34,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
       { label: 'Acoustic', variant: 'dot' },
       { label: 'New Release', variant: 'featured' },
     ],
+    isOwnPost: false,
   },
   {
     id: 'fy-kairo-official',
@@ -78,6 +53,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
       { label: 'Pop', variant: 'dot' },
       { label: 'Trending', variant: 'featured' },
     ],
+    isOwnPost: false,
   },
   {
     id: 'fy-noah-london',
@@ -96,6 +72,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
       { label: 'Indie', variant: 'dot' },
       { label: 'Featured', variant: 'featured' },
     ],
+    isOwnPost: false,
   },
   {
     id: 'fy-sienna-studio',
@@ -114,6 +91,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
       { label: 'R&B', variant: 'dot' },
       { label: 'Preview', variant: 'featured' },
     ],
+    isOwnPost: false,
   },
   {
     id: 'fy-ella-session',
@@ -132,6 +110,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
       { label: 'Chill', variant: 'dot' },
       { label: 'New Release', variant: 'featured' },
     ],
+    isOwnPost: false,
   },
 ];
 
@@ -155,39 +134,31 @@ export function DesktopDiscoverView({
   } = usePlazzaData();
 
   const [shareToast, setShareToast] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
 
-  const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
-  const seenIds = new Set<string>();
-  const livePosts: DesktopFeedPost[] = dbPosts
-    .filter((p) => {
-      if (p.status !== 'published') return false;
-      if (seenIds.has(p.id)) return false;
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const autoMutedRef = useRef(false);
+  const activePostIdRef = useRef('');
+  const activeIndexRef = useRef(0);
+  const postsLengthRef = useRef(0);
+  const didHydrateDbRef = useRef(false);
+  const shareTimerRef = useRef<number | null>(null);
+
+  const userId = user?.id ?? null;
+
+  const baseLivePosts = useMemo<DesktopFeedPost[]>(() => {
+    const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
+    const seenIds = new Set<string>();
+    const out: DesktopFeedPost[] = [];
+
+    for (const p of dbPosts) {
+      if (p.status !== 'published') continue;
+      if (seenIds.has(p.id)) continue;
       seenIds.add(p.id);
-      if (feedMode === 'following') {
-        return hasInteraction('artist', p.artist_id, 'follow');
-      }
-      return true;
-    })
-    .map((p) => {
       const artist = artistMap.get(p.artist_id);
       const isSeeded = p.likes_label !== '0';
-      const liveLikes =
-        typeof p.likes_count === 'number' && (p.likes_count > 0 || !isSeeded)
-          ? String(p.likes_count)
-          : p.likes_label;
-      const liveComments =
-        typeof p.comments_count === 'number' && (p.comments_count > 0 || !isSeeded)
-          ? String(p.comments_count)
-          : p.comments_label;
-      const liveBookmarks =
-        typeof p.bookmarks_count === 'number' && (p.bookmarks_count > 0 || !isSeeded)
-          ? String(p.bookmarks_count)
-          : p.bookmarks_label;
-      const liveShares =
-        typeof p.shares_count === 'number' && (p.shares_count > 0 || !isSeeded)
-          ? String(p.shares_count)
-          : p.shares_label;
-      return {
+      out.push({
         id: p.id,
         artistId: p.artist_id,
         artistName: artist?.full_name ?? 'PLAZZA Artist',
@@ -195,47 +166,69 @@ export function DesktopDiscoverView({
         subtitle: p.subtitle || p.title,
         avatarUrl: artist?.avatar_url ?? p.mobile_media_url,
         mediaUrl: p.media_url,
-        likes: liveLikes,
-        comments: liveComments,
-        bookmarks: liveBookmarks,
-        shares: liveShares,
+        likes:
+          typeof p.likes_count === 'number' && (p.likes_count > 0 || !isSeeded)
+            ? String(p.likes_count)
+            : p.likes_label,
+        comments:
+          typeof p.comments_count === 'number' && (p.comments_count > 0 || !isSeeded)
+            ? String(p.comments_count)
+            : p.comments_label,
+        bookmarks:
+          typeof p.bookmarks_count === 'number' && (p.bookmarks_count > 0 || !isSeeded)
+            ? String(p.bookmarks_count)
+            : p.bookmarks_label,
+        shares:
+          typeof p.shares_count === 'number' && (p.shares_count > 0 || !isSeeded)
+            ? String(p.shares_count)
+            : p.shares_label,
         tags: Array.isArray(p.tags) ? p.tags : [],
-      };
-    });
+        isOwnPost: Boolean(
+          userId && (p.artist_id === userId || p.owner_user_id === userId),
+        ),
+      });
+    }
+    return out;
+  }, [dbPosts, dbArtists, userId]);
 
-  const handleShare = (post: DesktopFeedPost) => {
-    void recordShare(post.id);
-    setShareToast(true);
-    window.setTimeout(() => setShareToast(false), 1800);
-  };
+  const posts = useMemo<DesktopFeedPost[]>(() => {
+    if (baseLivePosts.length === 0 && dbPosts.length === 0) {
+      return feedMode === 'following' ? [] : FOR_YOU_POSTS;
+    }
+    if (feedMode === 'following') {
+      return baseLivePosts.filter((p) => hasInteraction('artist', p.artistId, 'follow'));
+    }
+    return baseLivePosts;
+  }, [baseLivePosts, dbPosts.length, feedMode, hasInteraction]);
 
-  const posts =
-    dbPosts.length > 0
-      ? livePosts
-      : feedMode === 'following'
-        ? []
-        : FOR_YOU_POSTS;
-  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
-  const autoMutedRef = useRef(false);
-  const activePostIdRef = useRef('');
-
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [progress, setProgress] = useState(0);
+  postsLengthRef.current = posts.length;
+  activeIndexRef.current = activeIndex;
   const activePostId = posts[activeIndex]?.id ?? '';
   activePostIdRef.current = activePostId;
 
-  const { containerRef, trackRef, trackStyle, stepTo, touchHandlers } =
-    useSingleStepFeed({
-      itemCount: posts.length,
-      activeIndex,
-      transitionMs: 380,
-      onChangeIndex: (next) => {
-        setActiveIndex(next);
-        setIsPlaying(true);
-        setProgress(0);
-      },
-    });
+  const handleActiveIndexChange = useCallback((nextIndex: number) => {
+    setActiveIndex(nextIndex);
+    setIsPlaying(true);
+  }, []);
+
+  // Only reset video playback time when completely offscreen (zero visible flash)
+  const handleSlideFullyHidden = useCallback((postId: string) => {
+    const video = videoRefs.current[postId];
+    if (!video) return;
+    if (!video.paused) video.pause();
+    video.muted = true;
+    if (video.currentTime > 0.25) {
+      video.currentTime = 0;
+    }
+  }, []);
+
+  const { containerRef, registerSlideRef, scrollToIndex } = useFeedSnapObserver({
+    itemCount: posts.length,
+    activeIndex,
+    onActiveIndexChange: handleActiveIndexChange,
+    onSlideFullyHidden: handleSlideFullyHidden,
+    resetKey: feedMode,
+  });
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
   useEffect(() => {
@@ -255,12 +248,12 @@ export function DesktopDiscoverView({
     if (!selectedPostId || posts.length === 0) return;
     const idx = posts.findIndex((p) => p.id === selectedPostId);
     if (idx !== -1) {
+      scrollToIndex(idx, 'auto');
       setActiveIndex(idx);
-      setProgress(0);
       setIsPlaying(true);
       setSelectedPostId(null);
     }
-  }, [selectedPostId, posts, setSelectedPostId]);
+  }, [selectedPostId, posts, setSelectedPostId, scrollToIndex]);
 
   // Trigger pagination when approaching the end of the feed
   useEffect(() => {
@@ -275,16 +268,12 @@ export function DesktopDiscoverView({
   }, [activeIndex, posts.length, hasMorePosts, feedMode, loadMorePosts]);
 
   // Strictly enforce: ONLY the single currently active video plays.
-  // Dependent only on primitive activePostId / isPlaying / isMuted to prevent re-render glitches.
   useEffect(() => {
     Object.entries(videoRefs.current).forEach(([id, video]) => {
       if (!video) return;
       if (id !== activePostId) {
         if (!video.paused) video.pause();
         video.muted = true;
-        if (video.currentTime > 0.25) {
-          video.currentTime = 0;
-        }
       }
     });
 
@@ -306,6 +295,7 @@ export function DesktopDiscoverView({
   // Pause & mute every video when leaving the feed view (e.g., switching tabs)
   useEffect(() => {
     return () => {
+      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
       Object.values(videoRefs.current).forEach((video) => {
         if (video) {
           video.pause();
@@ -315,56 +305,135 @@ export function DesktopDiscoverView({
     };
   }, []);
 
+  // Reset to slide 0 once when live Supabase posts replace the initial mock fallback
+  useEffect(() => {
+    if (didHydrateDbRef.current || dbPosts.length === 0) return;
+    didHydrateDbRef.current = true;
+    if (!selectedPostId && feedMode === 'for-you') {
+      setActiveIndex(0);
+      setIsPlaying(true);
+      scrollToIndex(0, 'auto');
+    }
+  }, [dbPosts.length, selectedPostId, feedMode, scrollToIndex]);
+
   // Reset to first video when switching between For You / Following
   useEffect(() => {
     setActiveIndex(0);
-    setProgress(0);
     setIsPlaying(true);
-  }, [feedMode]);
+    scrollToIndex(0, 'auto');
+  }, [feedMode, scrollToIndex]);
 
-  // Only run fallback progress timer for static image cards (videos drive progress via onTimeUpdate)
-  const activeMediaUrl = posts[activeIndex]?.mediaUrl ?? '';
-  const isActiveVideo = isVideoUrl(activeMediaUrl);
-  useEffect(() => {
-    if (!isPlaying || isActiveVideo) return;
-    const timer = window.setInterval(() => {
-      setProgress((prev) => (prev >= 100 ? 0 : prev + 1.2));
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, isActiveVideo, activePostId]);
-
-  const scrollToIndex = (index: number) => {
-    stepTo(index);
-  };
-
-  const handleDeletePost = async (post: DesktopFeedPost) => {
-    if (!window.confirm('Delete this video? This cannot be undone.')) return;
-    try {
-      await deletePost(post.id, post.mediaUrl);
-      setActiveIndex((prev) => Math.max(0, Math.min(prev, posts.length - 2)));
-      setIsPlaying(true);
-      setProgress(0);
-    } catch {
-      // ignore
-    }
-  };
-
+  // Keyboard navigation bound once (uses activeIndexRef)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
         return;
       }
       if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
-        scrollToIndex(activeIndex + 1);
+        scrollToIndex(activeIndexRef.current + 1, 'smooth');
       } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault();
-        scrollToIndex(activeIndex - 1);
+        scrollToIndex(activeIndexRef.current - 1, 'smooth');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [scrollToIndex]);
+
+  const handleVideoRef = useCallback((postId: string, el: HTMLVideoElement | null) => {
+    if (el) {
+      videoRefs.current[postId] = el;
+    } else {
+      delete videoRefs.current[postId];
+    }
+  }, []);
+
+  const handleVideoReady = useCallback((_postId: string, video: HTMLVideoElement) => {
+    void playVideoAutomatically(video, () => {
+      autoMutedRef.current = true;
+    }).then((unmuted) => {
+      if (unmuted) autoMutedRef.current = false;
+    });
+  }, []);
+
+  const handleToggleVideoPlay = useCallback((postId: string) => {
+    const vid = videoRefs.current[postId];
+    if (autoMutedRef.current && vid) {
+      vid.volume = 1;
+      vid.muted = false;
+      autoMutedRef.current = false;
+      if (vid.paused) void vid.play().catch(() => {});
+      setIsPlaying(true);
+      return;
+    }
+    setIsPlaying((p) => !p);
+  }, []);
+
+  const handleToggleLike = useCallback(
+    (postId: string) => {
+      void toggleInteraction('post', postId, 'like');
+    },
+    [toggleInteraction],
+  );
+
+  const handleToggleBookmark = useCallback(
+    (postId: string) => {
+      void toggleInteraction('post', postId, 'bookmark');
+    },
+    [toggleInteraction],
+  );
+
+  const handleToggleFollow = useCallback(
+    (artistId: string) => {
+      void toggleInteraction('artist', artistId, 'follow');
+    },
+    [toggleInteraction],
+  );
+
+  const handleOpenComments = useCallback(
+    (postId: string) => {
+      openComments(postId);
+    },
+    [openComments],
+  );
+
+  const handleShare = useCallback(
+    (postId: string) => {
+      void recordShare(postId);
+      setShareToast(true);
+      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = window.setTimeout(() => setShareToast(false), 1800);
+    },
+    [recordShare],
+  );
+
+  const handleDeletePost = useCallback(
+    (post: DesktopFeedPost) => {
+      if (!window.confirm('Delete this video? This cannot be undone.')) return;
+      void deletePost(post.id, post.mediaUrl)
+        .then(() => {
+          setActiveIndex((prev) =>
+            Math.max(0, Math.min(prev, postsLengthRef.current - 2)),
+          );
+          setIsPlaying(true);
+        })
+        .catch(() => {
+          // ignore
+        });
+    },
+    [deletePost],
+  );
+
+  const handleOpenProfile = useCallback(
+    (artistId: string) => {
+      onOpenProfile(artistId);
+    },
+    [onOpenProfile],
+  );
 
   if (feedMode === 'following' && posts.length === 0) {
     return (
@@ -385,328 +454,38 @@ export function DesktopDiscoverView({
 
   return (
     <div className="relative h-full w-full">
-      {/* Strictly 1-Video-Per-Scroll Vertical Feed Container */}
-      <div
-        ref={containerRef}
-        {...touchHandlers}
-        className="relative h-full w-full touch-none overflow-hidden"
-      >
-        <div ref={trackRef} className="h-full w-full" style={trackStyle}>
+      {/* Native CSS scroll-snap vertical feed with IntersectionObserver detection */}
+      <div ref={containerRef} className="plazza-feed-scroll h-full w-full">
         {posts.map((post, idx) => {
-          const isCurrent = idx === activeIndex;
-          const isNear = Math.abs(idx - activeIndex) <= 1;
-          const isLiked = hasInteraction('post', post.id, 'like');
-          const isBookmarked = hasInteraction('post', post.id, 'bookmark');
-          const isFollowed = hasInteraction('artist', post.artistId, 'follow');
-          const isOwnPost = Boolean(
-            user &&
-              (post.artistId === user.id ||
-                dbPosts.find((p) => p.id === post.id)?.owner_user_id === user.id),
-          );
-          const barWidth = isCurrent ? progress : 24;
+          const dist = Math.abs(idx - activeIndex);
+          const preload = dist <= 1 ? 'auto' : dist === 2 ? 'metadata' : 'none';
+          const isActive = idx === activeIndex;
 
           return (
-            <section
+            <DesktopFeedCard
               key={post.id}
-              className="flex h-full w-full shrink-0 snap-start snap-always items-center justify-center px-8 py-6"
-            >
-              <div className="relative flex h-full max-h-[820px] items-end gap-5">
-                {/* Vertical Concert Video Card */}
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    const vid = videoRefs.current[post.id];
-                    if (autoMutedRef.current && vid) {
-                      vid.volume = 1;
-                      vid.muted = false;
-                      autoMutedRef.current = false;
-                      if (vid.paused) void vid.play().catch(() => {});
-                      setIsPlaying(true);
-                      return;
-                    }
-                    setIsPlaying((p) => !p);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ' || e.key === 'Enter') {
-                      e.preventDefault();
-                      setIsPlaying((p) => !p);
-                    }
-                  }}
-                  aria-label={isPlaying ? 'Pause performance' : 'Play performance'}
-                  className="relative h-full aspect-[9/16] max-w-[440px] cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.14] bg-[#0B0B0D] shadow-[0_28px_90px_rgba(0,0,0,0.85),0_0_55px_rgba(255,107,26,0.14)] outline-none"
-                >
-                  {isVideoUrl(post.mediaUrl) ? (
-                    isNear ? (
-                      <>
-                        <video
-                          src={post.mediaUrl}
-                          autoPlay={isCurrent}
-                          loop
-                          playsInline
-                          preload="auto"
-                          muted={!isCurrent}
-                          onLoadedData={(e) => {
-                            if (isCurrent && isPlaying && e.currentTarget.paused) {
-                              void playVideoAutomatically(e.currentTarget, () => {
-                                autoMutedRef.current = true;
-                              }).then((unmuted) => {
-                                if (unmuted) autoMutedRef.current = false;
-                              });
-                            }
-                          }}
-                          onCanPlay={(e) => {
-                            if (isCurrent && isPlaying && e.currentTarget.paused) {
-                              void playVideoAutomatically(e.currentTarget, () => {
-                                autoMutedRef.current = true;
-                              }).then((unmuted) => {
-                                if (unmuted) autoMutedRef.current = false;
-                              });
-                            }
-                          }}
-                          onTimeUpdate={(e) => {
-                            if (!isCurrent) return;
-                            const vid = e.currentTarget;
-                            if (vid.duration > 0) {
-                              setProgress((vid.currentTime / vid.duration) * 100);
-                            }
-                          }}
-                          ref={(el) => {
-                            videoRefs.current[post.id] = el;
-                          }}
-                          className="h-full w-full object-cover object-center [transform:translateZ(0)]"
-                        />
-                        {isCurrent && !isPlaying && (
-                          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
-                            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
-                              <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
-                            </span>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <div className="h-full w-full bg-[#0B0B0D]" />
-                    )
-                  ) : (
-                    <img
-                      src={post.mediaUrl}
-                      alt={`${post.artistName} — ${post.subtitle}`}
-                      className="h-full w-full object-cover object-center transition-transform duration-700"
-                    />
-                  )}
-
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%]"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(9,9,11,0) 0%, rgba(9,9,11,0.45) 45%, rgba(9,9,11,0.92) 100%)',
-                    }}
-                  />
-
-                  {/* Bottom-left metadata & progress bar */}
-                  <div className="absolute inset-x-4 bottom-3.5 z-10 flex flex-col gap-2">
-                    <div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenProfile(post.artistId);
-                        }}
-                        className="flex items-center gap-1.5 text-left"
-                      >
-                        <span className="font-display text-[17px] font-bold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)] hover:text-[#FFB076]">
-                          {post.artistName}
-                        </span>
-                        {post.verified && (
-                          <VerifiedBadge className="h-[15px] w-[15px]" />
-                        )}
-                      </button>
-                      <p className="mt-0.5 text-[13px] font-normal text-[#F0F0F4]/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
-                        {post.subtitle}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {post.tags.map((tag) => {
-                        if (tag.variant === 'featured') {
-                          return (
-                            <span
-                              key={tag.label}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#FF7A1A]/85 bg-black/45 px-3 py-[4px] text-[11.5px] font-medium text-[#FFD9BD] backdrop-blur-sm"
-                            >
-                              <Star className="h-3 w-3 fill-white text-white" strokeWidth={1.6} />
-                              {tag.label}
-                            </span>
-                          );
-                        }
-                        if (tag.variant === 'dot') {
-                          return (
-                            <span
-                              key={tag.label}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-[4px] text-[11.5px] font-medium text-[#F4F4F6] backdrop-blur-sm"
-                            >
-                              <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                              {tag.label}
-                            </span>
-                          );
-                        }
-                        return (
-                          <span
-                            key={tag.label}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 py-[4px] text-[11.5px] font-medium text-[#F4F4F6] backdrop-blur-sm"
-                          >
-                            <Music2 className="h-3 w-3" strokeWidth={2} />
-                            {tag.label}
-                          </span>
-                        );
-                      })}
-                    </div>
-
-                    {/* Sleek Horizontal Playback Progress Bar */}
-                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/25">
-                      <div className="flex h-full w-full items-center">
-                        <div
-                          className="h-full rounded-l-full bg-gradient-to-r from-[#FF6B1A] to-[#FF9B4A] transition-all duration-150"
-                          style={{ width: `${Math.min(barWidth, 84)}%` }}
-                        />
-                        <div className="h-full w-[16%] rounded-r-full bg-white/90" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Floating Action Rail */}
-                <div className="mb-3 flex flex-col items-center gap-4">
-                  <div className="relative mb-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenProfile(post.artistId)}
-                      aria-label={`Open ${post.artistName} profile`}
-                      className="block h-[48px] w-[48px] overflow-hidden rounded-full border-[2px] border-white/90 bg-[#141418] shadow-[0_6px_18px_rgba(0,0,0,0.65)] transition-transform active:scale-95"
-                    >
-                      <img
-                        src={post.avatarUrl}
-                        alt={post.artistName}
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </button>
-                    {(!user || post.artistId !== user.id) && (
-                      <button
-                        type="button"
-                        onClick={() => void toggleInteraction('artist', post.artistId, 'follow')}
-                        aria-label={isFollowed ? 'Following artist' : 'Follow artist'}
-                        className={`absolute -bottom-2 left-1/2 flex h-[20px] w-[20px] -translate-x-1/2 items-center justify-center rounded-full border border-[#09090B] shadow-[0_0_10px_rgba(255,107,26,0.6)] transition-transform active:scale-90 ${
-                          isFollowed ? 'bg-white text-[#09090B]' : 'bg-[#FF6B1A] text-white'
-                        }`}
-                      >
-                        <Plus className="h-3 w-3" strokeWidth={2.8} />
-                      </button>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => void toggleInteraction('post', post.id, 'like')}
-                    aria-label={isLiked ? 'Unlike video' : 'Like video'}
-                    className="flex flex-col items-center gap-1 transition-transform active:scale-90"
-                  >
-                    <Heart
-                      className={`h-[26px] w-[26px] drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] ${
-                        isLiked ? 'fill-[#FF7A1A] text-[#FF7A1A]' : 'fill-white text-white'
-                      }`}
-                      strokeWidth={1.6}
-                    />
-                    <span className="text-[11.5px] font-medium text-white">
-                      {post.likes}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openComments(post.id)}
-                    aria-label="Comments"
-                    className="flex flex-col items-center gap-1 transition-transform active:scale-90"
-                  >
-                    <MessageCircleMore
-                      className="h-[26px] w-[26px] fill-white text-[#09090B] drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]"
-                      strokeWidth={1.8}
-                    />
-                    <span className="text-[11.5px] font-medium text-white">
-                      {post.comments}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void toggleInteraction('post', post.id, 'bookmark')}
-                    aria-label={isBookmarked ? 'Remove bookmark' : 'Save video'}
-                    className="flex flex-col items-center gap-1 transition-transform active:scale-90"
-                  >
-                    <Bookmark
-                      className={`h-[25px] w-[25px] drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] ${
-                        isBookmarked
-                          ? 'fill-[#FF7A1A] text-[#FF7A1A]'
-                          : 'fill-white text-white'
-                      }`}
-                      strokeWidth={1.6}
-                    />
-                    <span className="text-[11.5px] font-medium text-white">
-                      {post.bookmarks}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleShare(post)}
-                    aria-label="Share video"
-                    className="flex flex-col items-center gap-1 transition-transform active:scale-90"
-                  >
-                    <Forward
-                      className="h-[25px] w-[25px] fill-white text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]"
-                      strokeWidth={1.6}
-                    />
-                    <span className="text-[11.5px] font-medium text-white">
-                      {post.shares}
-                    </span>
-                  </button>
-
-                  {isOwnPost && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDeletePost(post)}
-                      aria-label="Delete video"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-red-400/35 bg-black/50 text-red-400 backdrop-blur-sm transition-all hover:bg-red-500/20 active:scale-90"
-                    >
-                      <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.9} />
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                    const vid = videoRefs.current[post.id];
-                    if (autoMutedRef.current && vid) {
-                      vid.volume = 1;
-                      vid.muted = false;
-                      autoMutedRef.current = false;
-                      if (vid.paused) void vid.play().catch(() => {});
-                      setIsPlaying(true);
-                      return;
-                    }
-                    setIsPlaying((p) => !p);
-                  }}
-                    aria-label="Toggle audio"
-                    className="mt-1 flex h-[52px] w-[52px] items-center justify-center rounded-full border border-[#FF7A1A]/80 bg-[#120A05]/90 shadow-[0_0_24px_rgba(255,107,26,0.55),inset_0_0_14px_rgba(255,107,26,0.22)] transition-transform hover:scale-105 active:scale-95"
-                  >
-                    <PlazzaLogo className="h-[26px] w-[26px]" />
-                  </button>
-                </div>
-              </div>
-            </section>
+              post={post}
+              index={idx}
+              isActive={isActive}
+              isPlaying={isActive && isPlaying}
+              preload={preload}
+              isLiked={hasInteraction('post', post.id, 'like')}
+              isBookmarked={hasInteraction('post', post.id, 'bookmark')}
+              isFollowed={hasInteraction('artist', post.artistId, 'follow')}
+              onSlideRef={registerSlideRef}
+              onVideoRef={handleVideoRef}
+              onToggleVideoPlay={handleToggleVideoPlay}
+              onToggleLike={handleToggleLike}
+              onToggleBookmark={handleToggleBookmark}
+              onToggleFollow={handleToggleFollow}
+              onOpenComments={handleOpenComments}
+              onShare={handleShare}
+              onDelete={handleDeletePost}
+              onOpenProfile={handleOpenProfile}
+              onVideoReady={handleVideoReady}
+            />
           );
         })}
-        </div>
       </div>
 
       {/* Subtle Floating Up/Down Feed Scroll Controls */}
@@ -718,10 +497,10 @@ export function DesktopDiscoverView({
       <div className="absolute right-6 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-2.5">
         <button
           type="button"
-          onClick={() => scrollToIndex(activeIndex - 1)}
+          onClick={() => scrollToIndex(activeIndex - 1, 'smooth')}
           disabled={activeIndex === 0}
           aria-label="Previous video"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#141418]/80 text-white backdrop-blur-md transition-all hover:border-[#FF7A1A]/60 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#141418]/85 text-white transition-all hover:border-[#FF7A1A]/60 disabled:cursor-not-allowed disabled:opacity-30"
         >
           <ChevronUp className="h-5 w-5" />
         </button>
@@ -730,10 +509,10 @@ export function DesktopDiscoverView({
         </span>
         <button
           type="button"
-          onClick={() => scrollToIndex(activeIndex + 1)}
+          onClick={() => scrollToIndex(activeIndex + 1, 'smooth')}
           disabled={activeIndex === posts.length - 1}
           aria-label="Next video"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#141418]/80 text-white backdrop-blur-md transition-all hover:border-[#FF7A1A]/60 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#141418]/85 text-white transition-all hover:border-[#FF7A1A]/60 disabled:cursor-not-allowed disabled:opacity-30"
         >
           <ChevronDown className="h-5 w-5" />
         </button>
