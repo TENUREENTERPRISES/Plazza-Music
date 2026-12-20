@@ -85,7 +85,7 @@ export function DesktopLiveView() {
               <img
                 src={LIVE_HERO_EVENT.imageUrl}
                 alt={`${LIVE_HERO_EVENT.artist} — ${LIVE_HERO_EVENT.subtitle}`}
-                className="h-full w-full object-cover object-center"
+                className="h-full w-full object-cover object-[50%_20%]"
               />
               <div
                 aria-hidden="true"
