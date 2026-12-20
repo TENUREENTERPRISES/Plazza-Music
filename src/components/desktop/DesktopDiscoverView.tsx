@@ -7,10 +7,9 @@ import {
   Heart,
   MessageCircleMore,
   Music2,
+  Play,
   Plus,
   Star,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
@@ -213,7 +212,6 @@ export function DesktopDiscoverView({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(0);
   const activePostId = posts[activeIndex]?.id ?? '';
 
@@ -262,21 +260,20 @@ export function DesktopDiscoverView({
 
     if (isPlaying) {
       activeVideo.volume = 1;
-      activeVideo.muted = isMuted;
+      activeVideo.muted = false;
       if (activeVideo.paused) {
         const p = activeVideo.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
-            activeVideo.muted = true;
-            setIsMuted(true);
-            void activeVideo.play().catch(() => {});
+            // Browser blocked unmuted autoplay before first interaction
+            setIsPlaying(false);
           });
         }
       }
     } else if (!activeVideo.paused) {
       activeVideo.pause();
     }
-  }, [activePostId, isPlaying, isMuted]);
+  }, [activePostId, isPlaying]);
 
   // Pause & mute every video when leaving the feed view (e.g., switching tabs)
   useEffect(() => {
@@ -406,7 +403,7 @@ export function DesktopDiscoverView({
                         loop
                         playsInline
                         preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
-                        muted={!isCurrent || isMuted}
+                        muted={!isCurrent}
                         onTimeUpdate={(e) => {
                           if (!isCurrent) return;
                           const vid = e.currentTarget;
@@ -419,38 +416,13 @@ export function DesktopDiscoverView({
                         }}
                         className="h-full w-full object-cover object-center [transform:translateZ(0)]"
                       />
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const nextMuted = !isMuted;
-                          setIsMuted(nextMuted);
-                          const video = e.currentTarget.parentElement?.querySelector('video');
-                          if (video) {
-                            video.muted = nextMuted;
-                            video.volume = 1;
-                            if (!nextMuted) void video.play().catch(() => {});
-                          }
-                        }}
-                        aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-                        className={`absolute right-3.5 top-3.5 z-20 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold backdrop-blur-md transition-all active:scale-95 ${
-                          isMuted
-                            ? 'border-[#FF7A1A]/80 bg-black/70 text-[#FFB076] shadow-[0_0_14px_rgba(255,107,26,0.35)]'
-                            : 'border-white/15 bg-black/55 text-white hover:border-[#FF7A1A]/70'
-                        }`}
-                      >
-                        {isMuted ? (
-                          <>
-                            <VolumeX className="h-3.5 w-3.5 text-[#FF9B4A]" />
-                            <span>Tap for sound</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="h-3.5 w-3.5 text-white" />
-                            <span>Sound on</span>
-                          </>
-                        )}
-                      </button>
+                      {isCurrent && !isPlaying && (
+                        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
+                          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
+                            <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
+                          </span>
+                        </div>
+                      )}
                     </>
                   ) : (
                     <img

@@ -5,11 +5,10 @@ import {
   MessageCircleMore,
   MoreHorizontal,
   Music2,
+  Play,
   Search,
   Send,
   Sparkles,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import type { TabId } from '../types/plazza';
 import { PlazzaLogo } from '../components/ui/PlazzaLogo';
@@ -62,7 +61,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const [feedMode, setFeedMode] = useState<FeedMode>('discover');
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [isMuted, setIsMuted] = useState(false);
   const [shareToast, setShareToast] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
@@ -125,21 +123,19 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     if (!activeVideo) return;
     if (isPlaying) {
       activeVideo.volume = 1;
-      activeVideo.muted = isMuted;
+      activeVideo.muted = false;
       if (activeVideo.paused) {
         const p = activeVideo.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
-            activeVideo.muted = true;
-            setIsMuted(true);
-            void activeVideo.play().catch(() => {});
+            setIsPlaying(false);
           });
         }
       }
     } else if (!activeVideo.paused) {
       activeVideo.pause();
     }
-  }, [activeItemId, isPlaying, isMuted]);
+  }, [activeItemId, isPlaying]);
 
   useEffect(() => {
     return () => {
@@ -309,37 +305,19 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                       loop
                       playsInline
                       preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
-                      muted={!isCurrent || isMuted}
+                      muted={!isCurrent}
                       ref={(el) => {
                         videoRefs.current[item.id] = el;
                       }}
                       className="absolute inset-0 h-full w-full object-cover object-center [transform:translateZ(0)]"
                     />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const nextMuted = !isMuted;
-                        setIsMuted(nextMuted);
-                        const video = videoRefs.current[item.id];
-                        if (video) {
-                          video.muted = nextMuted;
-                          video.volume = 1;
-                          if (!nextMuted) void video.play().catch(() => {});
-                        }
-                      }}
-                      aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-                      className="absolute right-3.5 top-16 z-20 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md"
-                    >
-                      {isMuted ? (
-                        <>
-                          <VolumeX className="h-3.5 w-3.5 text-[#FF9B4A]" />
-                          <span>Sound</span>
-                        </>
-                      ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-white" />
-                      )}
-                    </button>
+                    {isCurrent && !isPlaying && (
+                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
+                        <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-black/60 backdrop-blur-md">
+                          <Play className="h-7 w-7 translate-x-[1.5px] fill-white text-white" />
+                        </span>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <img
