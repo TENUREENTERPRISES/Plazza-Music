@@ -387,7 +387,7 @@ export function AuthModal() {
                   {mode === 'signin'
                     ? 'Sign in to sync your likes, playlists and uploads.'
                     : mode === 'signup'
-                      ? 'We will email you a 6-digit code to verify your account.'
+                      ? 'Claim your creator handle and start uploading instantly.'
                       : mode === 'verify'
                         ? `Enter the 6-digit code sent to ${email}`
                         : 'Enter your email and we will send you a reset link.'}
@@ -604,7 +604,7 @@ export function AuthModal() {
                       : mode === 'signin'
                         ? 'Sign In'
                         : mode === 'signup'
-                          ? 'Send Verification Code'
+                          ? 'Create Account'
                           : mode === 'verify'
                             ? 'Verify & Continue'
                             : 'Send Reset Link'}
