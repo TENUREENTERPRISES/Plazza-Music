@@ -20,11 +20,13 @@ import {
 import type { ExploreCategoryId, TabId } from '../../types/plazza';
 import { SectionHeader } from '../ui/SectionHeader';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
+import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopExploreViewProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onNavigate: (tab: TabId) => void;
+  onOpenArtist: (artistId: string) => void;
 }
 
 const CATEGORIES: {
@@ -42,14 +44,36 @@ export function DesktopExploreView({
   searchQuery,
   onSearchChange,
   onNavigate,
+  onOpenArtist,
 }: DesktopExploreViewProps) {
+  const {
+    artists: dbArtists,
+    posts: dbPosts,
+    hasInteraction,
+    toggleInteraction,
+  } = usePlazzaData();
+
   const [activeCategory, setActiveCategory] = useState<ExploreCategoryId>('trending');
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const [isPlayingFeatured, setIsPlayingFeatured] = useState(false);
   const [selectedGenre, setSelectedGenre] = useState('Pop');
-  const [followedArtists, setFollowedArtists] = useState<Record<string, boolean>>({});
 
   const activeFeatured = FEATURED_RELEASES[featuredIndex];
+
+  const allArtists = useMemo(() => {
+    if (dbArtists.length > 0) {
+      return dbArtists.map((a) => ({
+        id: a.id,
+        displayName: a.display_name,
+        fullName: a.full_name,
+        handle: a.handle,
+        genre: a.genre,
+        avatarUrl: a.avatar_url,
+        followers: a.followers_label,
+      }));
+    }
+    return TRENDING_ARTISTS.map((a) => ({ ...a, handle: `@${a.id}` }));
+  }, [dbArtists]);
 
   const filteredGenres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -59,14 +83,32 @@ export function DesktopExploreView({
 
   const filteredArtists = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return TRENDING_ARTISTS;
-    return TRENDING_ARTISTS.filter(
+    if (!q) return allArtists;
+    return allArtists.filter(
       (a) =>
         a.displayName.toLowerCase().includes(q) ||
         a.fullName.toLowerCase().includes(q) ||
+        a.handle.toLowerCase().includes(q) ||
         a.genre.toLowerCase().includes(q),
     );
-  }, [searchQuery]);
+  }, [searchQuery, allArtists]);
+
+  const videoCards = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const published = dbPosts.filter((p) => p.status === 'published');
+    const source =
+      published.length > 0
+        ? published.map((p) => ({
+            id: p.id,
+            title: p.title,
+            views: p.views_label,
+            thumbnailUrl: p.media_url,
+            objectPosition: p.object_position || 'center',
+          }))
+        : PROFILE_CONTENT_GRID;
+    if (!q) return source;
+    return source.filter((v) => v.title.toLowerCase().includes(q));
+  }, [dbPosts, searchQuery]);
 
   const cycleFeatured = (delta: number) => {
     setFeaturedIndex(
@@ -258,7 +300,7 @@ export function DesktopExploreView({
           />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {filteredArtists.map((artist) => {
-              const isFollowed = Boolean(followedArtists[artist.id]);
+              const isFollowed = hasInteraction('artist', artist.id, 'follow');
               return (
                 <div
                   key={artist.id}
@@ -269,22 +311,21 @@ export function DesktopExploreView({
                     alt={artist.fullName}
                     size={84}
                     ring
-                    onClick={() => onNavigate('profile')}
+                    onClick={() => onOpenArtist(artist.id)}
                   />
-                  <h3 className="font-display mt-3.5 text-[15.5px] font-semibold text-white">
+                  <button
+                    type="button"
+                    onClick={() => onOpenArtist(artist.id)}
+                    className="font-display mt-3.5 text-[15.5px] font-semibold text-white hover:text-[#FFB076]"
+                  >
                     {artist.fullName}
-                  </h3>
+                  </button>
                   <p className="mt-0.5 text-[12px] text-[#A4A4AE]">
-                    {artist.genre} · {artist.followers} followers
+                    {artist.handle} · {artist.genre}
                   </p>
                   <button
                     type="button"
-                    onClick={() =>
-                      setFollowedArtists((prev) => ({
-                        ...prev,
-                        [artist.id]: !prev[artist.id],
-                      }))
-                    }
+                    onClick={() => void toggleInteraction('artist', artist.id, 'follow')}
                     className={`mt-3.5 rounded-full px-4 py-1.5 text-[12px] font-semibold transition-all active:scale-95 ${
                       isFollowed
                         ? 'border border-white/20 bg-white/10 text-white'
@@ -302,12 +343,12 @@ export function DesktopExploreView({
         {/* Trending Videos — 3-Column Desktop Grid */}
         <section className="space-y-3">
           <SectionHeader
-            title="Trending Music Videos"
+            title={searchQuery.trim() ? `Matching Videos (${videoCards.length})` : 'Trending Music Videos'}
             actionLabel="Open Feed"
             onAction={() => onNavigate('discover')}
           />
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-            {PROFILE_CONTENT_GRID.map((item) => (
+            {videoCards.map((item) => (
               <button
                 key={item.id}
                 type="button"

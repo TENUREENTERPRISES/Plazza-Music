@@ -96,10 +96,13 @@ export function DesktopProfileView({
   const {
     user,
     currentArtist,
+    artists: dbArtists,
     posts: dbPosts,
+    viewingArtistId,
     openEditProfile,
     openUploadVideo,
     hasInteraction,
+    toggleInteraction,
     getInteractionCount,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
@@ -108,35 +111,65 @@ export function DesktopProfileView({
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  const viewedArtist =
+    viewingArtistId && sectionMode === 'profile'
+      ? (dbArtists.find((a) => a.id === viewingArtistId) ?? null)
+      : null;
+  const isViewingOther = Boolean(
+    viewedArtist && (!user || viewedArtist.id !== user.id),
+  );
   const isSignedIn = Boolean(user);
-  const myUploadedPosts = isSignedIn
-    ? dbPosts.filter((p) => p.artist_id === user!.id || p.owner_user_id === user!.id)
-    : [];
 
-  const profileView = isSignedIn
+  const myUploadedPosts = isViewingOther
+    ? dbPosts.filter(
+        (p) =>
+          p.status === 'published' &&
+          (p.artist_id === viewedArtist!.id || p.owner_user_id === viewedArtist!.id),
+      )
+    : isSignedIn
+      ? dbPosts.filter((p) => p.artist_id === user!.id || p.owner_user_id === user!.id)
+      : [];
+
+  const profileView = isViewingOther
     ? {
-        name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
-        handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
-        verified: currentArtist?.verified ?? false,
-        avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
-        followers: currentArtist?.followers_label || '1',
-        following: String(getInteractionCount('artist', 'follow')),
+        id: viewedArtist!.id,
+        name: viewedArtist!.full_name,
+        handle: viewedArtist!.handle,
+        verified: viewedArtist!.verified,
+        avatarUrl: viewedArtist!.avatar_url,
+        followers: viewedArtist!.followers_label,
+        following: String(viewedArtist!.following_count),
         releases: String(myUploadedPosts.length),
-        bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
-        bioLine2: currentArtist?.bio_line_2 || '',
-        linkLabel: currentArtist?.link_label || '',
+        bioLine1: viewedArtist!.bio_line_1 || 'Creator on PLAZZA Music.',
+        bioLine2: viewedArtist!.bio_line_2 || '',
+        linkLabel: viewedArtist!.link_label || '',
       }
-    : PROFILE_DATA;
+    : isSignedIn
+      ? {
+          id: user!.id,
+          name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
+          handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
+          verified: currentArtist?.verified ?? false,
+          avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
+          followers: currentArtist?.followers_label || '1',
+          following: String(getInteractionCount('artist', 'follow')),
+          releases: String(myUploadedPosts.length),
+          bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
+          bioLine2: currentArtist?.bio_line_2 || '',
+          linkLabel: currentArtist?.link_label || '',
+        }
+      : { ...PROFILE_DATA, id: 'kairo' };
 
-  const contentGridItems = isSignedIn
-    ? myUploadedPosts.map((p) => ({
-        id: p.id,
-        title: p.title,
-        views: p.views_label,
-        thumbnailUrl: p.media_url,
-        objectPosition: p.object_position || 'center',
-      }))
-    : PROFILE_CONTENT_GRID;
+  const contentGridItems =
+    isViewingOther || isSignedIn
+      ? myUploadedPosts.map((p) => ({
+          id: p.id,
+          title: p.title,
+          views: p.views_label,
+          thumbnailUrl: p.media_url,
+          objectPosition: p.object_position || 'center',
+        }))
+      : PROFILE_CONTENT_GRID;
 
   const likedGridItems = isSignedIn
     ? dbPosts
@@ -239,13 +272,29 @@ export function DesktopProfileView({
               </div>
 
               <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={openEditProfile}
-                  className="rounded-full border border-white/[0.14] bg-[#1A1A20] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-[#FF7A1A]/60 active:scale-95"
-                >
-                  Edit Profile
-                </button>
+                {isViewingOther ? (
+                  <button
+                    type="button"
+                    onClick={() => void toggleInteraction('artist', profileView.id, 'follow')}
+                    className={`rounded-full px-6 py-2 text-[13px] font-semibold transition-all active:scale-95 ${
+                      hasInteraction('artist', profileView.id, 'follow')
+                        ? 'border border-white/25 bg-white/10 text-white'
+                        : 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_18px_rgba(255,107,26,0.45)]'
+                    }`}
+                  >
+                    {hasInteraction('artist', profileView.id, 'follow')
+                      ? 'Following'
+                      : 'Follow'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openEditProfile}
+                    className="rounded-full border border-white/[0.14] bg-[#1A1A20] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-[#FF7A1A]/60 active:scale-95"
+                  >
+                    Edit Profile
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onNavigate('studio')}

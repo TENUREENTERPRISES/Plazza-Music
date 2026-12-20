@@ -17,6 +17,7 @@ import { DesktopCommunityPlaylistsView } from './components/desktop/DesktopCommu
 import { AuthModal } from './components/auth/AuthModal';
 import { UploadVideoModal } from './components/studio/UploadVideoModal';
 import { EditProfileModal } from './components/profile/EditProfileModal';
+import { CommentsModal } from './components/comments/CommentsModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -25,7 +26,8 @@ import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 
 export function App() {
-  const { user, currentArtist, setAuthModalOpen, connected } = usePlazzaData();
+  const { user, currentArtist, setAuthModalOpen, setViewingArtistId, connected } =
+    usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
   const [desktopNav, setDesktopNav] = useState<DesktopNavId>('for-you');
   const [profileInitialTab, setProfileInitialTab] =
@@ -52,9 +54,17 @@ export function App() {
       setProfileInitialTab('releases');
       setActiveTab('profile');
     } else if (nav === 'profile') {
+      setViewingArtistId(null);
       setProfileInitialTab('content');
       setActiveTab('profile');
     }
+  };
+
+  const handleOpenArtistProfile = (artistId?: string) => {
+    setViewingArtistId(artistId ?? null);
+    setProfileInitialTab('content');
+    setDesktopNav('profile');
+    setActiveTab('profile');
   };
 
   const handleMobileNavigate = (tab: TabId) => {
@@ -216,7 +226,7 @@ export function App() {
           {desktopNav === 'for-you' || desktopNav === 'following' ? (
             <DesktopDiscoverView
               feedMode={desktopNav}
-              onOpenProfile={() => handleDesktopSelect('profile')}
+              onOpenProfile={handleOpenArtistProfile}
             />
           ) : desktopNav === 'community-playlists' ? (
             <DesktopCommunityPlaylistsView onNavigate={handleMobileNavigate} />
@@ -225,6 +235,7 @@ export function App() {
               searchQuery={desktopSearch}
               onSearchChange={setDesktopSearch}
               onNavigate={handleMobileNavigate}
+              onOpenArtist={handleOpenArtistProfile}
             />
           ) : activeTab === 'live' ? (
             <DesktopLiveView />
@@ -250,6 +261,7 @@ export function App() {
       <AuthModal />
       <UploadVideoModal />
       <EditProfileModal />
+      <CommentsModal onOpenArtistProfile={handleOpenArtistProfile} />
     </>
   );
 }

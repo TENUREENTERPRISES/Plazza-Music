@@ -18,11 +18,12 @@ import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopDiscoverViewProps {
   feedMode: 'for-you' | 'following';
-  onOpenProfile: () => void;
+  onOpenProfile: (artistId?: string) => void;
 }
 
 interface DesktopFeedPost {
   id: string;
+  artistId: string;
   artistName: string;
   verified: boolean;
   subtitle: string;
@@ -38,6 +39,7 @@ interface DesktopFeedPost {
 const FOR_YOU_POSTS: DesktopFeedPost[] = [
   {
     id: 'fy-kairo-live',
+    artistId: 'kairo',
     artistName: 'Kairo',
     verified: true,
     subtitle: 'Midnight Drive – Live Performance',
@@ -55,6 +57,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
   },
   {
     id: 'fy-kairo-official',
+    artistId: 'kairo',
     artistName: 'Kairo',
     verified: true,
     subtitle: '"Midnight Drive" — Official Video',
@@ -72,6 +75,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
   },
   {
     id: 'fy-noah-london',
+    artistId: 'noah-r',
     artistName: 'Noah Rivers',
     verified: true,
     subtitle: 'Falling Back – Live from London',
@@ -89,6 +93,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
   },
   {
     id: 'fy-sienna-studio',
+    artistId: 'sienna',
     artistName: 'Sienna',
     verified: true,
     subtitle: 'Afterglow – Late Night Vocal Take',
@@ -106,6 +111,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
   },
   {
     id: 'fy-ella-session',
+    artistId: 'ella-v',
     artistName: 'Ella V',
     verified: true,
     subtitle: 'Quiet Hours – Rooftop Dusk Session',
@@ -126,6 +132,7 @@ const FOR_YOU_POSTS: DesktopFeedPost[] = [
 const FOLLOWING_POSTS: DesktopFeedPost[] = [
   {
     id: 'fl-noah-london',
+    artistId: 'noah-r',
     artistName: 'Noah Rivers',
     verified: true,
     subtitle: 'Falling Back – Live from London',
@@ -143,6 +150,7 @@ const FOLLOWING_POSTS: DesktopFeedPost[] = [
   },
   {
     id: 'fl-kairo-headphones',
+    artistId: 'kairo',
     artistName: 'Kairo',
     verified: true,
     subtitle: 'Studio Session #2 – Late Night Mix',
@@ -160,6 +168,7 @@ const FOLLOWING_POSTS: DesktopFeedPost[] = [
   },
   {
     id: 'fl-sienna-mic',
+    artistId: 'sienna',
     artistName: 'Sienna',
     verified: true,
     subtitle: 'EP Launch Teaser – One Take Live',
@@ -186,33 +195,60 @@ export function DesktopDiscoverView({
     artists: dbArtists,
     hasInteraction,
     toggleInteraction,
+    openComments,
   } = usePlazzaData();
+
+  const [shareToast, setShareToast] = useState(false);
 
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
   const livePosts: DesktopFeedPost[] = dbPosts
     .filter((p) => {
       if (p.status !== 'published') return false;
       if (feedMode === 'following') {
-        return p.feed_scope === 'following' || p.feed_scope === 'both';
+        return (
+          hasInteraction('artist', p.artist_id, 'follow') ||
+          p.feed_scope === 'following' ||
+          p.feed_scope === 'both'
+        );
       }
       return p.feed_scope === 'for_you' || p.feed_scope === 'both';
     })
     .map((p) => {
       const artist = artistMap.get(p.artist_id);
+      const liveLikes =
+        typeof p.likes_count === 'number' && p.likes_count > 0
+          ? String(p.likes_count)
+          : p.likes_label;
+      const liveComments =
+        typeof p.comments_count === 'number' && p.comments_count > 0
+          ? String(p.comments_count)
+          : p.comments_label;
+      const liveBookmarks =
+        typeof p.bookmarks_count === 'number' && p.bookmarks_count > 0
+          ? String(p.bookmarks_count)
+          : p.bookmarks_label;
       return {
         id: p.id,
+        artistId: p.artist_id,
         artistName: artist?.full_name ?? 'PLAZZA Artist',
         verified: artist?.verified ?? true,
         subtitle: p.subtitle || p.title,
         avatarUrl: artist?.avatar_url ?? p.mobile_media_url,
         mediaUrl: p.media_url,
-        likes: p.likes_label,
-        comments: p.comments_label,
-        bookmarks: p.bookmarks_label,
+        likes: liveLikes,
+        comments: liveComments,
+        bookmarks: liveBookmarks,
         shares: p.shares_label,
         tags: Array.isArray(p.tags) ? p.tags : [],
       };
     });
+
+  const handleShare = (post: DesktopFeedPost) => {
+    const shareUrl = `${window.location.origin}/?post=${encodeURIComponent(post.id)}`;
+    void navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    setShareToast(true);
+    window.setTimeout(() => setShareToast(false), 1800);
+  };
 
   const posts =
     livePosts.length > 0
@@ -294,7 +330,7 @@ export function DesktopDiscoverView({
           const isCurrent = idx === activeIndex;
           const isLiked = hasInteraction('post', post.id, 'like');
           const isBookmarked = hasInteraction('post', post.id, 'bookmark');
-          const isFollowed = hasInteraction('artist', post.artistName, 'follow');
+          const isFollowed = hasInteraction('artist', post.artistId, 'follow');
           const barWidth = isCurrent ? progress : 24;
 
           return (
@@ -397,14 +433,21 @@ export function DesktopDiscoverView({
                   {/* Bottom-left metadata & progress bar */}
                   <div className="absolute inset-x-4 bottom-3.5 z-10 flex flex-col gap-2">
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-display text-[17px] font-bold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenProfile(post.artistId);
+                        }}
+                        className="flex items-center gap-1.5 text-left"
+                      >
+                        <span className="font-display text-[17px] font-bold leading-tight text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)] hover:text-[#FFB076]">
                           {post.artistName}
                         </span>
                         {post.verified && (
                           <VerifiedBadge className="h-[15px] w-[15px]" />
                         )}
-                      </div>
+                      </button>
                       <p className="mt-0.5 text-[13px] font-normal text-[#F0F0F4]/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]">
                         {post.subtitle}
                       </p>
@@ -464,7 +507,7 @@ export function DesktopDiscoverView({
                   <div className="relative mb-1.5">
                     <button
                       type="button"
-                      onClick={onOpenProfile}
+                      onClick={() => onOpenProfile(post.artistId)}
                       aria-label={`Open ${post.artistName} profile`}
                       className="block h-[48px] w-[48px] overflow-hidden rounded-full border-[2px] border-white/90 bg-[#141418] shadow-[0_6px_18px_rgba(0,0,0,0.65)] transition-transform active:scale-95"
                     >
@@ -476,7 +519,7 @@ export function DesktopDiscoverView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void toggleInteraction('artist', post.artistName, 'follow')}
+                      onClick={() => void toggleInteraction('artist', post.artistId, 'follow')}
                       aria-label={isFollowed ? 'Following artist' : 'Follow artist'}
                       className={`absolute -bottom-2 left-1/2 flex h-[20px] w-[20px] -translate-x-1/2 items-center justify-center rounded-full border border-[#09090B] shadow-[0_0_10px_rgba(255,107,26,0.6)] transition-transform active:scale-90 ${
                         isFollowed ? 'bg-white text-[#09090B]' : 'bg-[#FF6B1A] text-white'
@@ -505,6 +548,7 @@ export function DesktopDiscoverView({
 
                   <button
                     type="button"
+                    onClick={() => openComments(post.id)}
                     aria-label="Comments"
                     className="flex flex-col items-center gap-1 transition-transform active:scale-90"
                   >
@@ -538,6 +582,7 @@ export function DesktopDiscoverView({
 
                   <button
                     type="button"
+                    onClick={() => handleShare(post)}
                     aria-label="Share video"
                     className="flex flex-col items-center gap-1 transition-transform active:scale-90"
                   >
@@ -566,6 +611,11 @@ export function DesktopDiscoverView({
       </div>
 
       {/* Subtle Floating Up/Down Feed Scroll Controls */}
+      {shareToast && (
+        <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-[#FF7A1A]/60 bg-[#141418]/95 px-4 py-2 text-[12.5px] font-medium text-[#FFC091] shadow-[0_12px_30px_rgba(0,0,0,0.6)] backdrop-blur-md">
+          Link copied to clipboard!
+        </div>
+      )}
       <div className="absolute right-6 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-2.5">
         <button
           type="button"

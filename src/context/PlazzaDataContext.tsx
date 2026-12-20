@@ -62,6 +62,9 @@ export interface DbPost {
   comments_label: string;
   bookmarks_label: string;
   shares_label: string;
+  likes_count?: number;
+  comments_count?: number;
+  bookmarks_count?: number;
   views_label: string;
   object_position: string;
   tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
@@ -129,6 +132,11 @@ interface PlazzaDataContextValue {
   uploadModalMode: 'upload' | 'record';
   editProfileModalOpen: boolean;
   setEditProfileModalOpen: (open: boolean) => void;
+  commentsPostId: string | null;
+  openComments: (postId: string) => void;
+  closeComments: () => void;
+  viewingArtistId: string | null;
+  setViewingArtistId: (artistId: string | null) => void;
   openUploadVideo: (mode?: 'upload' | 'record') => void;
   openEditProfile: () => void;
   deletePost: (postId: string, mediaUrl?: string) => Promise<void>;
@@ -187,6 +195,8 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadModalMode, setUploadModalMode] = useState<'upload' | 'record'>('upload');
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
+  const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const [viewingArtistId, setViewingArtistId] = useState<string | null>(null);
   const didAutoPromptRef = useRef(false);
 
   const [artists, setArtists] = useState<DbArtist[]>([]);
@@ -439,6 +449,14 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     [interactions],
   );
 
+  const openComments = useCallback((postId: string) => {
+    setCommentsPostId(postId);
+  }, []);
+
+  const closeComments = useCallback(() => {
+    setCommentsPostId(null);
+  }, []);
+
   const toggleInteraction = useCallback(
     async (
       entityType: InteractionEntityType,
@@ -452,14 +470,34 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
 
       const key = makeKey(entityType, entityId, interactionType);
       const currentlyOn = interactions.has(key);
+      const delta = currentlyOn ? -1 : 1;
 
-      // Optimistic local update
+      // Optimistic interaction state update
       setInteractions((prev) => {
         const next = new Set(prev);
         if (currentlyOn) next.delete(key);
         else next.add(key);
         return next;
       });
+
+      // Optimistic live post counter update
+      if (entityType === 'post') {
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id !== entityId) return p;
+            if (interactionType === 'like') {
+              return { ...p, likes_count: Math.max(0, (p.likes_count ?? 0) + delta) };
+            }
+            if (interactionType === 'bookmark') {
+              return {
+                ...p,
+                bookmarks_count: Math.max(0, (p.bookmarks_count ?? 0) + delta),
+              };
+            }
+            return p;
+          }),
+        );
+      }
 
       if (currentlyOn) {
         await supabase
@@ -505,6 +543,11 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         uploadModalMode,
         editProfileModalOpen,
         setEditProfileModalOpen,
+        commentsPostId,
+        openComments,
+        closeComments,
+        viewingArtistId,
+        setViewingArtistId,
         openUploadVideo,
         openEditProfile,
         deletePost,
