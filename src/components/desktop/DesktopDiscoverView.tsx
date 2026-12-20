@@ -314,11 +314,22 @@ export function DesktopDiscoverView({
                   aria-label={isPlaying ? 'Pause performance' : 'Play performance'}
                   className="relative h-full aspect-[9/16] max-w-[440px] cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.14] bg-[#0B0B0D] shadow-[0_28px_90px_rgba(0,0,0,0.85),0_0_55px_rgba(255,107,26,0.14)] outline-none"
                 >
-                  <img
-                    src={post.mediaUrl}
-                    alt={`${post.artistName} — ${post.subtitle}`}
-                    className="h-full w-full object-cover object-center transition-transform duration-700"
-                  />
+                  {/\.(mp4|webm|mov)(\?.*)?$/i.test(post.mediaUrl) ? (
+                    <video
+                      src={post.mediaUrl}
+                      autoPlay={isCurrent && isPlaying}
+                      loop
+                      muted
+                      playsInline
+                      className="h-full w-full object-cover object-center"
+                    />
+                  ) : (
+                    <img
+                      src={post.mediaUrl}
+                      alt={`${post.artistName} — ${post.subtitle}`}
+                      className="h-full w-full object-cover object-center transition-transform duration-700"
+                    />
+                  )}
 
                   <div
                     aria-hidden="true"

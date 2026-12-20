@@ -12,6 +12,7 @@ import { STUDIO_CONTENT_ITEMS, STUDIO_DRAFTS } from '../../data/mockData';
 import type { StudioTabId, TabId } from '../../types/plazza';
 import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { SectionHeader } from '../ui/SectionHeader';
+import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopStudioViewProps {
   onNavigate: (tab: TabId) => void;
@@ -24,8 +25,35 @@ const STUDIO_TABS = [
 ];
 
 export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
+  const { openUploadVideo, posts: dbPosts } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<StudioTabId>('create');
   const [notice, setNotice] = useState<string | null>(null);
+
+  const liveStudioItems = dbPosts
+    .filter((p) => p.show_in_studio && p.status !== 'draft')
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      duration: p.duration,
+      thumbnailUrl: p.media_url,
+      metaText: p.meta_text,
+      status: p.status,
+    }));
+
+  const liveDrafts = dbPosts
+    .filter((p) => p.status === 'draft')
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      duration: p.duration,
+      thumbnailUrl: p.media_url,
+      metaText: p.meta_text,
+      status: p.status,
+    }));
+
+  const studioItems =
+    liveStudioItems.length > 0 ? liveStudioItems : STUDIO_CONTENT_ITEMS;
+  const draftItems = liveDrafts.length > 0 ? liveDrafts : STUDIO_DRAFTS;
 
   const handleAction = (label: string) => {
     setNotice(label);
@@ -59,7 +87,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <button
                 type="button"
-                onClick={() => handleAction('Upload Video flow ready')}
+                onClick={openUploadVideo}
                 className="flex min-h-[210px] flex-col items-center justify-center rounded-[22px] border border-[#FF7A1A]/45 p-8 text-center transition-all hover:border-[#FF7A1A]/80 active:scale-[0.99] lg:col-span-7"
                 style={{
                   background:
@@ -130,7 +158,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                 onAction={() => setActiveTab('content')}
               />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {STUDIO_CONTENT_ITEMS.map((item) => (
+                {studioItems.map((item) => (
                   <div
                     key={item.id}
                     className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95 transition-colors hover:border-white/20"
@@ -177,7 +205,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
             <section className="space-y-3">
               <SectionHeader title="Published & Scheduled" />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {STUDIO_CONTENT_ITEMS.map((item) => (
+                {studioItems.map((item) => (
                   <div
                     key={item.id}
                     className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95"
@@ -206,7 +234,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
             <section className="space-y-3">
               <SectionHeader title={`Drafts (${STUDIO_DRAFTS.length})`} />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {STUDIO_DRAFTS.map((draft) => (
+                {draftItems.map((draft) => (
                   <div
                     key={draft.id}
                     className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95"

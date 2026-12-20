@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -45,6 +46,7 @@ export interface DbArtist {
 export interface DbPost {
   id: string;
   artist_id: string;
+  owner_user_id?: string | null;
   feed_scope: 'for_you' | 'following' | 'both';
   title: string;
   subtitle: string;
@@ -121,6 +123,14 @@ interface PlazzaDataContextValue {
   playlists: DbPlaylist[];
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  uploadModalOpen: boolean;
+  setUploadModalOpen: (open: boolean) => void;
+  openUploadVideo: () => void;
+  ensureArtistProfile: (
+    activeUser: User,
+    displayName?: string,
+    handle?: string,
+  ) => Promise<void>;
   hasInteraction: (
     entityType: InteractionEntityType,
     entityId: string,
@@ -150,6 +160,8 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const didAutoPromptRef = useRef(false);
 
   const [artists, setArtists] = useState<DbArtist[]>([]);
   const [posts, setPosts] = useState<DbPost[]>([]);
@@ -190,6 +202,41 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const ensureArtistProfile = useCallback(
+    async (activeUser: User, displayName?: string, handle?: string) => {
+      const emailPrefix = activeUser.email?.split('@')[0] ?? 'artist';
+      const cleanName = (displayName || emailPrefix).trim() || 'Artist';
+      const rawHandle = (handle || `@${emailPrefix}`).trim().toLowerCase();
+      const formattedHandle = rawHandle.startsWith('@')
+        ? rawHandle.replace(/[^a-z0-9_@.-]/g, '')
+        : `@${rawHandle.replace(/[^a-z0-9_.-]/g, '')}`;
+      const slug = `${formattedHandle.replace('@', '')}-${activeUser.id.slice(0, 6)}`;
+
+      await supabase.from('artists').upsert(
+        {
+          id: activeUser.id,
+          slug,
+          display_name: cleanName.slice(0, 24),
+          full_name: cleanName,
+          handle: `${formattedHandle}_${activeUser.id.slice(0, 4)}`.slice(0, 32),
+          verified: false,
+          genre: 'Pop',
+          avatar_url: '/images/kairo-discover.jpg',
+          followers_label: '1',
+          following_count: 0,
+          releases_count: 0,
+          bio_line_1: 'Creator on PLAZZA Music.',
+          bio_line_2: '',
+          link_label: '',
+          is_trending: false,
+          sort_order: 100,
+        },
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
+    },
+    [],
+  );
+
   const loadInteractions = useCallback(async (userId: string) => {
     const { data, error } = await supabase
       .from('user_interactions')
@@ -218,6 +265,10 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       if (data.session?.user) {
         void loadInteractions(data.session.user.id);
+      } else if (!didAutoPromptRef.current) {
+        didAutoPromptRef.current = true;
+        // Prompt login / signup popup once on first load if signed out
+        window.setTimeout(() => setAuthModalOpen(true), 500);
       }
     });
 
@@ -225,6 +276,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       (_event, nextSession) => {
         setSession(nextSession);
         if (nextSession?.user) {
+          void ensureArtistProfile(nextSession.user);
           void loadInteractions(nextSession.user.id);
         } else {
           setInteractions(new Set());
@@ -235,7 +287,15 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [refreshCatalog, loadInteractions]);
+  }, [refreshCatalog, loadInteractions, ensureArtistProfile]);
+
+  const openUploadVideo = useCallback(() => {
+    if (!session?.user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setUploadModalOpen(true);
+  }, [session]);
 
   const hasInteraction = useCallback(
     (
@@ -252,20 +312,21 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       entityId: string,
       interactionType: InteractionType,
     ) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+
       const key = makeKey(entityType, entityId, interactionType);
       const currentlyOn = interactions.has(key);
 
-      // Optimistic local update for responsive UI
+      // Optimistic local update
       setInteractions((prev) => {
         const next = new Set(prev);
         if (currentlyOn) next.delete(key);
         else next.add(key);
         return next;
       });
-
-      if (!session?.user) {
-        return;
-      }
 
       if (currentlyOn) {
         await supabase
@@ -305,6 +366,10 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         playlists,
         authModalOpen,
         setAuthModalOpen,
+        uploadModalOpen,
+        setUploadModalOpen,
+        openUploadVideo,
+        ensureArtistProfile,
         hasInteraction,
         toggleInteraction,
         refreshCatalog,

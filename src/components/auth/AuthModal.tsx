@@ -5,8 +5,17 @@ import { usePlazzaData } from '../../context/PlazzaDataContext';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
 
 export function AuthModal() {
-  const { authModalOpen, setAuthModalOpen, user, signOut } = usePlazzaData();
+  const {
+    authModalOpen,
+    setAuthModalOpen,
+    user,
+    signOut,
+    ensureArtistProfile,
+    refreshCatalog,
+  } = usePlazzaData();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [displayName, setDisplayName] = useState('');
+  const [handle, setHandle] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -23,18 +32,32 @@ export function AuthModal() {
 
     try {
       if (mode === 'signup') {
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
         });
         if (signUpError) throw signUpError;
-        setMessage('Account created! Check your email to confirm (or sign in now).');
+
+        if (data.session && data.user) {
+          await ensureArtistProfile(data.user, displayName, handle);
+          await refreshCatalog();
+          setAuthModalOpen(false);
+        } else {
+          setMessage(
+            'Account created! Check your email to confirm your account, then sign in.',
+          );
+        }
       } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        const { data, error: signInError } =
+          await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
         if (signInError) throw signInError;
+        if (data.user) {
+          await ensureArtistProfile(data.user);
+          await refreshCatalog();
+        }
         setAuthModalOpen(false);
       }
     } catch (err) {
@@ -51,7 +74,7 @@ export function AuthModal() {
       aria-modal="true"
       aria-label="PLAZZA Music Account"
     >
-      <div className="relative w-full max-w-[390px] rounded-[24px] border border-white/[0.12] bg-[#111115] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(255,107,26,0.12)]">
+      <div className="relative w-full max-w-[400px] rounded-[26px] border border-white/[0.12] bg-[#111115] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_45px_rgba(255,107,26,0.14)]">
         <button
           type="button"
           onClick={() => setAuthModalOpen(false)}
@@ -62,18 +85,18 @@ export function AuthModal() {
         </button>
 
         <div className="mb-5 flex flex-col items-center text-center">
-          <PlazzaLogo className="mb-3 h-12 w-12" />
-          <h2 className="font-display text-[20px] font-bold text-white">
+          <PlazzaLogo className="mb-3 h-14 w-14" />
+          <h2 className="font-display text-[21px] font-bold text-white">
             {user
-              ? 'Connected Account'
+              ? 'Your PLAZZA Account'
               : mode === 'signin'
-                ? 'Sign in to PLAZZA Music'
-                : 'Create your account'}
+                ? 'Welcome back'
+                : 'Join PLAZZA Music'}
           </h2>
           <p className="mt-1 text-[12.5px] text-[#A4A4AE]">
             {user
-              ? `Synced live with Supabase as ${user.email}`
-              : 'Save likes, follows, playlists and reminders to your account.'}
+              ? `Signed in as ${user.email}`
+              : 'Sign in or create an account to upload videos, like, follow artists and save playlists.'}
           </p>
         </div>
 
@@ -91,7 +114,28 @@ export function AuthModal() {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {mode === 'signup' && (
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Artist name"
+                  className="h-[42px] w-full rounded-full border border-white/[0.12] bg-[#18181D] px-4 text-[13.5px] text-white placeholder-[#8E8E98] outline-none focus:border-[#FF7A1A]/70"
+                />
+                <input
+                  type="text"
+                  required
+                  value={handle}
+                  onChange={(e) => setHandle(e.target.value)}
+                  placeholder="@handle"
+                  className="h-[42px] w-full rounded-full border border-white/[0.12] bg-[#18181D] px-4 text-[13.5px] text-white placeholder-[#8E8E98] outline-none focus:border-[#FF7A1A]/70"
+                />
+              </div>
+            )}
+
             <input
               type="email"
               required
@@ -133,19 +177,28 @@ export function AuthModal() {
                   : 'Create Account'}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
-                setError(null);
-                setMessage(null);
-              }}
-              className="w-full pt-1 text-center text-[12.5px] text-[#A4A4AE] hover:text-white"
-            >
-              {mode === 'signin'
-                ? "Don't have an account? Sign up"
-                : 'Already have an account? Sign in'}
-            </button>
+            <div className="flex flex-col items-center gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
+                  setError(null);
+                  setMessage(null);
+                }}
+                className="text-[12.5px] text-[#FF9B4A] hover:text-[#FFB076]"
+              >
+                {mode === 'signin'
+                  ? "Don't have an account? Sign up"
+                  : 'Already have an account? Sign in'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(false)}
+                className="text-[11.5px] text-[#8E8E98] hover:text-[#D4D4DC]"
+              >
+                Continue browsing as guest
+              </button>
+            </div>
           </form>
         )}
       </div>

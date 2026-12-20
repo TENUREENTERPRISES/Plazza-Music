@@ -14,6 +14,7 @@ import type { StudioTabId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SegmentedTabs } from '../components/ui/SegmentedTabs';
 import { SectionHeader } from '../components/ui/SectionHeader';
+import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface StudioPageProps {
   onNavigate: (tab: TabId) => void;
@@ -26,6 +27,7 @@ const STUDIO_TABS = [
 ];
 
 export function StudioPage({ onNavigate }: StudioPageProps) {
+  const { openUploadVideo } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<StudioTabId>('create');
   const [showDraftsNotice, setShowDraftsNotice] = useState<string | null>(null);
 
@@ -63,7 +65,7 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
             {/* Warm Orange-Bordered Upload Video Hero Card */}
             <button
               type="button"
-              onClick={() => handleQuickAction('Upload Video flow ready')}
+              onClick={openUploadVideo}
               className="flex w-full flex-col items-center justify-center rounded-2xl border border-[#FF7A1A]/45 px-5 py-6 text-center transition-all hover:border-[#FF7A1A]/75 active:scale-[0.99]"
               style={{
                 background:

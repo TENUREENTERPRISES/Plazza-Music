@@ -15,6 +15,7 @@ import { DesktopProfileView } from './components/desktop/DesktopProfileView';
 import { DesktopStudioView } from './components/desktop/DesktopStudioView';
 import { DesktopCommunityPlaylistsView } from './components/desktop/DesktopCommunityPlaylistsView';
 import { AuthModal } from './components/auth/AuthModal';
+import { UploadVideoModal } from './components/studio/UploadVideoModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -242,6 +243,7 @@ export function App() {
         </main>
       </div>
       <AuthModal />
+      <UploadVideoModal />
     </>
   );
 }
