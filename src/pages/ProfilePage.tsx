@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart2,
   Link2,
@@ -20,6 +20,7 @@ import { VerifiedBadge } from '../components/ui/VerifiedBadge';
 
 interface ProfilePageProps {
   onNavigate: (tab: TabId) => void;
+  initialTab?: ProfileTabId;
 }
 
 const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
@@ -29,8 +30,12 @@ const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
   { id: 'liked', label: 'Liked' },
 ];
 
-export function ProfilePage({ onNavigate }: ProfilePageProps) {
-  const [activeTab, setActiveTab] = useState<ProfileTabId>('content');
+export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageProps) {
+  const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   return (
     <div className="flex h-full w-full flex-col bg-[#09090B]">
