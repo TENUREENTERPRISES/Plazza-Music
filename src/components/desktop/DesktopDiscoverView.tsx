@@ -227,14 +227,15 @@ export function DesktopDiscoverView({
 
   const { containerRef, trackRef, trackStyle, stepTo, touchHandlers } =
     useSingleStepFeed({
-    itemCount: posts.length,
-    activeIndex,
-    onChangeIndex: (next) => {
-      setActiveIndex(next);
-      setIsPlaying(true);
-      setProgress(0);
-    },
-  });
+      itemCount: posts.length,
+      activeIndex,
+      transitionMs: 380,
+      onChangeIndex: (next) => {
+        setActiveIndex(next);
+        setIsPlaying(true);
+        setProgress(0);
+      },
+    });
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
   useEffect(() => {
@@ -353,10 +354,10 @@ export function DesktopDiscoverView({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
         scrollToIndex(activeIndex + 1);
-      } else if (e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault();
         scrollToIndex(activeIndex - 1);
       }

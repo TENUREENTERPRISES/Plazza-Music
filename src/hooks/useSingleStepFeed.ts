@@ -31,6 +31,7 @@ export function useSingleStepFeed({
   const gestureConsumedRef = useRef(false);
   const animTimerRef = useRef<number | null>(null);
   const wheelIdleTimerRef = useRef<number | null>(null);
+  const wheelAccumRef = useRef(0);
 
   const touchStartYRef = useRef<number | null>(null);
   const touchLastYRef = useRef<number>(0);
@@ -46,7 +47,7 @@ export function useSingleStepFeed({
       const track = trackRef.current;
       if (!track) return;
       track.style.transition = animate
-        ? `transform ${transitionMs}ms cubic-bezier(0.18, 0.9, 0.25, 1)`
+        ? `transform ${transitionMs}ms cubic-bezier(0.22, 1, 0.36, 1)`
         : 'none';
       track.style.transform =
         offsetPx === 0
@@ -97,21 +98,24 @@ export function useSingleStepFeed({
       e.preventDefault();
       e.stopPropagation();
 
-      const absY = Math.abs(e.deltaY);
-
       if (wheelIdleTimerRef.current !== null) {
         window.clearTimeout(wheelIdleTimerRef.current);
       }
       wheelIdleTimerRef.current = window.setTimeout(() => {
         gestureConsumedRef.current = false;
+        wheelAccumRef.current = 0;
         wheelIdleTimerRef.current = null;
-      }, 200);
+      }, 170);
 
-      if (absY < 15) return;
       if (animLockRef.current || gestureConsumedRef.current) return;
 
+      // Accumulate gentle trackpad / wheel deltas so effortless light scrolling works
+      wheelAccumRef.current += e.deltaY;
+      if (Math.abs(wheelAccumRef.current) < 24) return;
+
+      const dir = wheelAccumRef.current > 0 ? 1 : -1;
+      wheelAccumRef.current = 0;
       gestureConsumedRef.current = true;
-      const dir = e.deltaY > 0 ? 1 : -1;
       const next = Math.max(
         0,
         Math.min(itemCountRef.current - 1, activeIndexRef.current + dir),
