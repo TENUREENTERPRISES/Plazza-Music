@@ -104,21 +104,21 @@ export function DesktopSidebar({
   return (
     <aside className="relative z-20 flex h-full w-[244px] shrink-0 flex-col justify-between px-5 pb-6 pt-5">
       <div className="flex min-h-0 flex-1 flex-col">
-        {/* Brand Lockup */}
+        {/* Official PLAZZA | MUSIC Brand Lockup */}
         <button
           type="button"
           onClick={() => onSelectNav('for-you')}
+          aria-label="PLAZZA Music home"
           className="mb-6 flex items-center gap-3 text-left outline-none"
         >
-          <PlazzaLogo className="h-[38px] w-[38px]" />
-          <div className="flex flex-col border-l border-white/20 pl-3 leading-none">
-            <span className="font-display text-[17.5px] font-bold tracking-[0.2em] text-white">
-              PLAZZA
-            </span>
-            <span className="font-display mt-[4px] text-[10.5px] font-semibold tracking-[0.42em] text-[#FF8A38]">
-              MUSIC
-            </span>
-          </div>
+          <PlazzaLogo className="h-[44px] w-[44px]" />
+          <span aria-hidden="true" className="h-[34px] w-[1px] bg-white/35" />
+          <img
+            src="/images/plazza-text.jpg"
+            alt="PLAZZA MUSIC"
+            draggable={false}
+            className="h-[33px] w-auto select-none object-contain mix-blend-screen"
+          />
         </button>
 
         {/* Search Pill */}
