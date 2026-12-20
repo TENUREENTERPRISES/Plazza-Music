@@ -20,6 +20,7 @@ import type { ExploreCategoryId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
+import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface ExplorePageProps {
   onNavigate: (tab: TabId) => void;
@@ -37,6 +38,7 @@ const CATEGORIES: {
 ];
 
 export function ExplorePage({ onNavigate }: ExplorePageProps) {
+  const { artists: dbArtists, setViewingArtistId } = usePlazzaData();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<ExploreCategoryId>('trending');
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -44,6 +46,21 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
   const [selectedGenre, setSelectedGenre] = useState('Pop');
 
   const activeFeatured = FEATURED_RELEASES[featuredIndex];
+
+  const allArtists = useMemo(() => {
+    if (dbArtists.length > 0) {
+      return dbArtists.map((a) => ({
+        id: a.id,
+        displayName: a.display_name,
+        fullName: a.full_name,
+        handle: a.handle,
+        genre: a.genre,
+        avatarUrl: a.avatar_url,
+        followers: a.followers_label,
+      }));
+    }
+    return TRENDING_ARTISTS.map((a) => ({ ...a, handle: `@${a.id}` }));
+  }, [dbArtists]);
 
   const filteredGenres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -53,14 +70,15 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
 
   const filteredArtists = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return TRENDING_ARTISTS;
-    return TRENDING_ARTISTS.filter(
+    if (!q) return allArtists;
+    return allArtists.filter(
       (a) =>
         a.displayName.toLowerCase().includes(q) ||
         a.fullName.toLowerCase().includes(q) ||
+        a.handle.toLowerCase().includes(q) ||
         a.genre.toLowerCase().includes(q),
     );
-  }, [searchQuery]);
+  }, [searchQuery, allArtists]);
 
   return (
     <div className="flex h-full w-full flex-col bg-[#09090B]">
@@ -234,7 +252,10 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
               <button
                 key={artist.id}
                 type="button"
-                onClick={() => onNavigate('profile')}
+                onClick={() => {
+                  setViewingArtistId(artist.id);
+                  onNavigate('profile');
+                }}
                 className="flex flex-col items-center gap-2 outline-none transition-transform active:scale-95"
               >
                 <ArtistAvatar
