@@ -72,6 +72,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const autoMutedRef = useRef(false);
   const activeItemIdRef = useRef('');
+  const activeIndexRef = useRef(0);
+  const wheelLockRef = useRef(false);
+  const scrollAnimTimerRef = useRef<number | null>(null);
 
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
   const seenIds = new Set<string>();
@@ -117,6 +120,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
 
   const activeItemId = displayedItems[activeIndex]?.id ?? '';
   activeItemIdRef.current = activeItemId;
+  activeIndexRef.current = activeIndex;
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
   useEffect(() => {
@@ -192,7 +196,55 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     }
   }, [activeIndex, displayedItems.length, hasMorePosts, feedMode, loadMorePosts]);
 
+  const scrollToIndex = (index: number, behavior: ScrollBehavior = 'smooth') => {
+    const el = scrollRef.current;
+    if (!el || displayedItems.length === 0) return;
+    const clamped = Math.max(0, Math.min(displayedItems.length - 1, index));
+    if (scrollAnimTimerRef.current !== null) {
+      window.clearTimeout(scrollAnimTimerRef.current);
+    }
+    wheelLockRef.current = true;
+    activeIndexRef.current = clamped;
+    setActiveIndex(clamped);
+    setIsPlaying(true);
+    el.scrollTo({ top: clamped * el.clientHeight, behavior });
+    scrollAnimTimerRef.current = window.setTimeout(() => {
+      wheelLockRef.current = false;
+      scrollAnimTimerRef.current = null;
+    }, behavior === 'smooth' ? 520 : 120);
+  };
+
+  // Ensure mouse wheel / trackpad scrolls strictly one video at a time
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 12) return;
+      e.preventDefault();
+      if (wheelLockRef.current) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const next = Math.max(
+        0,
+        Math.min(displayedItems.length - 1, activeIndexRef.current + dir),
+      );
+      if (next !== activeIndexRef.current) {
+        scrollToIndex(next, 'smooth');
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [displayedItems.length]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollAnimTimerRef.current !== null) {
+        window.clearTimeout(scrollAnimTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleScroll = () => {
+    if (wheelLockRef.current) return;
     const el = scrollRef.current;
     if (!el || el.clientHeight === 0) return;
     const idx = Math.round(el.scrollTop / el.clientHeight);
@@ -313,7 +365,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto"
+          className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
         >
           {displayedItems.map((item, idx) => {
             const isCurrent = idx === activeIndex;
@@ -329,7 +381,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
             return (
               <section
                 key={item.id}
-                className="relative h-full w-full shrink-0 snap-start overflow-hidden"
+                className="relative h-full w-full shrink-0 snap-start snap-always overflow-hidden"
                 onClick={() => {
                   if (!hasVideo) return;
                   const vid = videoRefs.current[item.id];

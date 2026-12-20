@@ -218,12 +218,16 @@ export function DesktopDiscoverView({
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const autoMutedRef = useRef(false);
   const activePostIdRef = useRef('');
+  const activeIndexRef = useRef(0);
+  const wheelLockRef = useRef(false);
+  const scrollAnimTimerRef = useRef<number | null>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
   const activePostId = posts[activeIndex]?.id ?? '';
   activePostIdRef.current = activePostId;
+  activeIndexRef.current = activeIndex;
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
   useEffect(() => {
@@ -326,17 +330,56 @@ export function DesktopDiscoverView({
     return () => window.clearInterval(timer);
   }, [isPlaying, isActiveVideo, activePostId]);
 
-  const scrollToIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(posts.length - 1, index));
+  const scrollToIndex = (index: number, behavior: ScrollBehavior = 'smooth') => {
     const el = scrollRef.current;
-    if (!el) return;
-    el.scrollTo({ top: clamped * el.clientHeight, behavior: 'smooth' });
+    if (!el || posts.length === 0) return;
+    const clamped = Math.max(0, Math.min(posts.length - 1, index));
+    if (scrollAnimTimerRef.current !== null) {
+      window.clearTimeout(scrollAnimTimerRef.current);
+    }
+    wheelLockRef.current = true;
+    activeIndexRef.current = clamped;
     setActiveIndex(clamped);
     setIsPlaying(true);
     setProgress(0);
+    el.scrollTo({ top: clamped * el.clientHeight, behavior });
+    scrollAnimTimerRef.current = window.setTimeout(() => {
+      wheelLockRef.current = false;
+      scrollAnimTimerRef.current = null;
+    }, behavior === 'smooth' ? 560 : 120);
   };
 
+  // Intercept wheel / trackpad so a single flick always moves exactly one video
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 12) return;
+      e.preventDefault();
+      if (wheelLockRef.current) return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const next = Math.max(
+        0,
+        Math.min(posts.length - 1, activeIndexRef.current + dir),
+      );
+      if (next !== activeIndexRef.current) {
+        scrollToIndex(next, 'smooth');
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [posts.length]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollAnimTimerRef.current !== null) {
+        window.clearTimeout(scrollAnimTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleScroll = () => {
+    if (wheelLockRef.current) return;
     const el = scrollRef.current;
     if (!el || el.clientHeight === 0) return;
     const idx = Math.round(el.scrollTop / el.clientHeight);
@@ -399,7 +442,7 @@ export function DesktopDiscoverView({
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto"
+        className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
       >
         {posts.map((post, idx) => {
           const isCurrent = idx === activeIndex;
@@ -416,7 +459,7 @@ export function DesktopDiscoverView({
           return (
             <section
               key={post.id}
-              className="flex h-full w-full shrink-0 snap-start items-center justify-center px-8 py-6"
+              className="flex h-full w-full shrink-0 snap-start snap-always items-center justify-center px-8 py-6"
             >
               <div className="relative flex h-full max-h-[820px] items-end gap-5">
                 {/* Vertical Concert Video Card */}
