@@ -17,6 +17,10 @@ import { VerifiedBadge } from '../components/ui/VerifiedBadge';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
 import { AudioPlayerBar } from '../components/ui/AudioPlayerBar';
 import { isVideoUrl } from '../components/ui/MediaThumb';
+import {
+  playVideoAutomatically,
+  subscribeAudioUnlock,
+} from '../lib/videoAutoplay';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface DiscoverPageProps {
@@ -66,6 +70,8 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const [shareToast, setShareToast] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const autoMutedRef = useRef(false);
+  const activeItemIdRef = useRef('');
 
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
   const seenIds = new Set<string>();
@@ -110,6 +116,20 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     });
 
   const activeItemId = displayedItems[activeIndex]?.id ?? '';
+  activeItemIdRef.current = activeItemId;
+
+  // Unmute automatically on the first user gesture if the browser forced muted autoplay
+  useEffect(() => {
+    return subscribeAudioUnlock(() => {
+      if (!autoMutedRef.current) return;
+      const vid = videoRefs.current[activeItemIdRef.current];
+      if (vid && !vid.paused) {
+        vid.volume = 1;
+        vid.muted = false;
+        autoMutedRef.current = false;
+      }
+    });
+  }, []);
 
   // Strictly play audio for the single active video only
   useEffect(() => {
@@ -125,16 +145,11 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     const activeVideo = videoRefs.current[activeItemId];
     if (!activeVideo) return;
     if (isPlaying) {
-      activeVideo.volume = 1;
-      activeVideo.muted = false;
-      if (activeVideo.paused) {
-        const p = activeVideo.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            setIsPlaying(false);
-          });
-        }
-      }
+      void playVideoAutomatically(activeVideo, () => {
+        autoMutedRef.current = true;
+      }).then((unmuted) => {
+        if (unmuted) autoMutedRef.current = false;
+      });
     } else if (!activeVideo.paused) {
       activeVideo.pause();
     }
@@ -316,7 +331,17 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 key={item.id}
                 className="relative h-full w-full shrink-0 snap-start overflow-hidden"
                 onClick={() => {
-                  if (hasVideo) setIsPlaying((p) => !p);
+                  if (!hasVideo) return;
+                  const vid = videoRefs.current[item.id];
+                  if (autoMutedRef.current && vid) {
+                    vid.volume = 1;
+                    vid.muted = false;
+                    autoMutedRef.current = false;
+                    if (vid.paused) void vid.play().catch(() => {});
+                    setIsPlaying(true);
+                    return;
+                  }
+                  setIsPlaying((p) => !p);
                 }}
               >
                 {hasVideo ? (
@@ -327,6 +352,15 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                       playsInline
                       preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
                       muted={!isCurrent}
+                      onCanPlay={(e) => {
+                        if (isCurrent && isPlaying && e.currentTarget.paused) {
+                          void playVideoAutomatically(e.currentTarget, () => {
+                            autoMutedRef.current = true;
+                          }).then((unmuted) => {
+                            if (unmuted) autoMutedRef.current = false;
+                          });
+                        }
+                      }}
                       ref={(el) => {
                         videoRefs.current[item.id] = el;
                       }}

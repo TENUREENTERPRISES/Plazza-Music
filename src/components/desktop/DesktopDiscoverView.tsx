@@ -15,6 +15,10 @@ import {
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
 import { isVideoUrl } from '../ui/MediaThumb';
+import {
+  playVideoAutomatically,
+  subscribeAudioUnlock,
+} from '../../lib/videoAutoplay';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopDiscoverViewProps {
@@ -212,11 +216,27 @@ export function DesktopDiscoverView({
         : FOR_YOU_POSTS;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const autoMutedRef = useRef(false);
+  const activePostIdRef = useRef('');
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
   const activePostId = posts[activeIndex]?.id ?? '';
+  activePostIdRef.current = activePostId;
+
+  // Unmute automatically on the first user gesture if the browser forced muted autoplay
+  useEffect(() => {
+    return subscribeAudioUnlock(() => {
+      if (!autoMutedRef.current) return;
+      const vid = videoRefs.current[activePostIdRef.current];
+      if (vid && !vid.paused) {
+        vid.volume = 1;
+        vid.muted = false;
+        autoMutedRef.current = false;
+      }
+    });
+  }, []);
 
   // Jump directly to a post clicked from Search, Explore, or Profile
   useEffect(() => {
@@ -263,17 +283,11 @@ export function DesktopDiscoverView({
     if (!activeVideo) return;
 
     if (isPlaying) {
-      activeVideo.volume = 1;
-      activeVideo.muted = false;
-      if (activeVideo.paused) {
-        const p = activeVideo.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            // Browser blocked unmuted autoplay before first interaction
-            setIsPlaying(false);
-          });
-        }
-      }
+      void playVideoAutomatically(activeVideo, () => {
+        autoMutedRef.current = true;
+      }).then((unmuted) => {
+        if (unmuted) autoMutedRef.current = false;
+      });
     } else if (!activeVideo.paused) {
       activeVideo.pause();
     }
@@ -409,7 +423,18 @@ export function DesktopDiscoverView({
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => setIsPlaying((p) => !p)}
+                  onClick={() => {
+                    const vid = videoRefs.current[post.id];
+                    if (autoMutedRef.current && vid) {
+                      vid.volume = 1;
+                      vid.muted = false;
+                      autoMutedRef.current = false;
+                      if (vid.paused) void vid.play().catch(() => {});
+                      setIsPlaying(true);
+                      return;
+                    }
+                    setIsPlaying((p) => !p);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === ' ' || e.key === 'Enter') {
                       e.preventDefault();
@@ -427,6 +452,15 @@ export function DesktopDiscoverView({
                         playsInline
                         preload={Math.abs(idx - activeIndex) <= 1 ? 'auto' : 'metadata'}
                         muted={!isCurrent}
+                        onCanPlay={(e) => {
+                          if (isCurrent && isPlaying && e.currentTarget.paused) {
+                            void playVideoAutomatically(e.currentTarget, () => {
+                              autoMutedRef.current = true;
+                            }).then((unmuted) => {
+                              if (unmuted) autoMutedRef.current = false;
+                            });
+                          }
+                        }}
                         onTimeUpdate={(e) => {
                           if (!isCurrent) return;
                           const vid = e.currentTarget;
@@ -644,7 +678,18 @@ export function DesktopDiscoverView({
 
                   <button
                     type="button"
-                    onClick={() => setIsPlaying((p) => !p)}
+                    onClick={() => {
+                    const vid = videoRefs.current[post.id];
+                    if (autoMutedRef.current && vid) {
+                      vid.volume = 1;
+                      vid.muted = false;
+                      autoMutedRef.current = false;
+                      if (vid.paused) void vid.play().catch(() => {});
+                      setIsPlaying(true);
+                      return;
+                    }
+                    setIsPlaying((p) => !p);
+                  }}
                     aria-label="Toggle audio"
                     className="mt-1 flex h-[52px] w-[52px] items-center justify-center rounded-full border border-[#FF7A1A]/80 bg-[#120A05]/90 shadow-[0_0_24px_rgba(255,107,26,0.55),inset_0_0_14px_rgba(255,107,26,0.22)] transition-transform hover:scale-105 active:scale-95"
                   >
