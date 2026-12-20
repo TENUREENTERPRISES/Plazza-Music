@@ -324,8 +324,34 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       },
     );
 
+    // Keep feed & accounts synced live across all accounts and browser tabs
+    const channel = supabase
+      .channel('plazza-public-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'posts' },
+        () => {
+          void refreshCatalog();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'artists' },
+        () => {
+          void refreshCatalog();
+        },
+      )
+      .subscribe();
+
+    const handleFocus = () => {
+      void refreshCatalog();
+    };
+    window.addEventListener('focus', handleFocus);
+
     return () => {
       listener.subscription.unsubscribe();
+      void supabase.removeChannel(channel);
+      window.removeEventListener('focus', handleFocus);
     };
   }, [refreshCatalog, loadInteractions, ensureArtistProfile]);
 
