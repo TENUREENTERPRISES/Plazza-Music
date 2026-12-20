@@ -21,6 +21,7 @@ import {
   playVideoAutomatically,
   subscribeAudioUnlock,
 } from '../lib/videoAutoplay';
+import { useSingleStepFeed } from '../hooks/useSingleStepFeed';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface DiscoverPageProps {
@@ -68,13 +69,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [shareToast, setShareToast] = useState(false);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const autoMutedRef = useRef(false);
   const activeItemIdRef = useRef('');
-  const activeIndexRef = useRef(0);
-  const wheelLockRef = useRef(false);
-  const scrollAnimTimerRef = useRef<number | null>(null);
 
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
   const seenIds = new Set<string>();
@@ -120,7 +117,15 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
 
   const activeItemId = displayedItems[activeIndex]?.id ?? '';
   activeItemIdRef.current = activeItemId;
-  activeIndexRef.current = activeIndex;
+
+  const { containerRef, trackStyle, touchHandlers } = useSingleStepFeed({
+    itemCount: displayedItems.length,
+    activeIndex,
+    onChangeIndex: (next) => {
+      setActiveIndex(next);
+      setIsPlaying(true);
+    },
+  });
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
   useEffect(() => {
@@ -174,11 +179,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   useEffect(() => {
     if (!selectedPostId || displayedItems.length === 0) return;
     const idx = displayedItems.findIndex((i) => i.id === selectedPostId);
-    if (idx !== -1 && scrollRef.current) {
-      scrollRef.current.scrollTo({
-        top: idx * scrollRef.current.clientHeight,
-        behavior: 'auto',
-      });
+    if (idx !== -1) {
       setActiveIndex(idx);
       setIsPlaying(true);
       setSelectedPostId(null);
@@ -195,64 +196,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       void loadMorePosts();
     }
   }, [activeIndex, displayedItems.length, hasMorePosts, feedMode, loadMorePosts]);
-
-  const scrollToIndex = (index: number, behavior: ScrollBehavior = 'smooth') => {
-    const el = scrollRef.current;
-    if (!el || displayedItems.length === 0) return;
-    const clamped = Math.max(0, Math.min(displayedItems.length - 1, index));
-    if (scrollAnimTimerRef.current !== null) {
-      window.clearTimeout(scrollAnimTimerRef.current);
-    }
-    wheelLockRef.current = true;
-    activeIndexRef.current = clamped;
-    setActiveIndex(clamped);
-    setIsPlaying(true);
-    el.scrollTo({ top: clamped * el.clientHeight, behavior });
-    scrollAnimTimerRef.current = window.setTimeout(() => {
-      wheelLockRef.current = false;
-      scrollAnimTimerRef.current = null;
-    }, behavior === 'smooth' ? 520 : 120);
-  };
-
-  // Ensure mouse wheel / trackpad scrolls strictly one video at a time
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 12) return;
-      e.preventDefault();
-      if (wheelLockRef.current) return;
-      const dir = e.deltaY > 0 ? 1 : -1;
-      const next = Math.max(
-        0,
-        Math.min(displayedItems.length - 1, activeIndexRef.current + dir),
-      );
-      if (next !== activeIndexRef.current) {
-        scrollToIndex(next, 'smooth');
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [displayedItems.length]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollAnimTimerRef.current !== null) {
-        window.clearTimeout(scrollAnimTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleScroll = () => {
-    if (wheelLockRef.current) return;
-    const el = scrollRef.current;
-    if (!el || el.clientHeight === 0) return;
-    const idx = Math.round(el.scrollTop / el.clientHeight);
-    if (idx !== activeIndex && idx >= 0 && idx < displayedItems.length) {
-      setActiveIndex(idx);
-      setIsPlaying(true);
-    }
-  };
 
   const handleDeletePost = async (item: MobileFeedItem) => {
     if (!window.confirm('Delete this video? This cannot be undone.')) return;
@@ -289,7 +232,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 setFeedMode('discover');
                 setActiveIndex(0);
                 setIsPlaying(true);
-                scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 void refreshCatalog();
               }}
               className={`rounded-full px-3 py-1 text-[13px] font-semibold transition-all ${
@@ -306,7 +248,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 setFeedMode('following');
                 setActiveIndex(0);
                 setIsPlaying(true);
-                scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
               }}
               className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-all ${
                 feedMode === 'following'
@@ -361,12 +302,13 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
           )}
         </div>
       ) : (
-        /* Full-bleed vertical snap feed */
+        /* Full-bleed strictly 1-video-per-swipe feed */
         <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
+          ref={containerRef}
+          {...touchHandlers}
+          className="relative h-full w-full touch-none overflow-hidden"
         >
+          <div className="h-full w-full" style={trackStyle}>
           {displayedItems.map((item, idx) => {
             const isCurrent = idx === activeIndex;
             const isLiked = hasInteraction('post', item.id, 'like');
@@ -622,6 +564,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               </section>
             );
           })}
+          </div>
         </div>
       )}
 

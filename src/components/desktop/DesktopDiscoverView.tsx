@@ -19,6 +19,7 @@ import {
   playVideoAutomatically,
   subscribeAudioUnlock,
 } from '../../lib/videoAutoplay';
+import { useSingleStepFeed } from '../../hooks/useSingleStepFeed';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopDiscoverViewProps {
@@ -214,20 +215,25 @@ export function DesktopDiscoverView({
       : feedMode === 'following'
         ? []
         : FOR_YOU_POSTS;
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const autoMutedRef = useRef(false);
   const activePostIdRef = useRef('');
-  const activeIndexRef = useRef(0);
-  const wheelLockRef = useRef(false);
-  const scrollAnimTimerRef = useRef<number | null>(null);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
   const activePostId = posts[activeIndex]?.id ?? '';
   activePostIdRef.current = activePostId;
-  activeIndexRef.current = activeIndex;
+
+  const { containerRef, trackStyle, stepTo, touchHandlers } = useSingleStepFeed({
+    itemCount: posts.length,
+    activeIndex,
+    onChangeIndex: (next) => {
+      setActiveIndex(next);
+      setIsPlaying(true);
+      setProgress(0);
+    },
+  });
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
   useEffect(() => {
@@ -246,11 +252,7 @@ export function DesktopDiscoverView({
   useEffect(() => {
     if (!selectedPostId || posts.length === 0) return;
     const idx = posts.findIndex((p) => p.id === selectedPostId);
-    if (idx !== -1 && scrollRef.current) {
-      scrollRef.current.scrollTo({
-        top: idx * scrollRef.current.clientHeight,
-        behavior: 'auto',
-      });
+    if (idx !== -1) {
       setActiveIndex(idx);
       setProgress(0);
       setIsPlaying(true);
@@ -309,14 +311,11 @@ export function DesktopDiscoverView({
     };
   }, []);
 
-  // Reset scroll to top when switching between For You / Following
+  // Reset to first video when switching between For You / Following
   useEffect(() => {
     setActiveIndex(0);
     setProgress(0);
     setIsPlaying(true);
-    if (scrollRef.current) {
-      scrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
-    }
   }, [feedMode]);
 
   // Only run fallback progress timer for static image cards (videos drive progress via onTimeUpdate)
@@ -330,64 +329,8 @@ export function DesktopDiscoverView({
     return () => window.clearInterval(timer);
   }, [isPlaying, isActiveVideo, activePostId]);
 
-  const scrollToIndex = (index: number, behavior: ScrollBehavior = 'smooth') => {
-    const el = scrollRef.current;
-    if (!el || posts.length === 0) return;
-    const clamped = Math.max(0, Math.min(posts.length - 1, index));
-    if (scrollAnimTimerRef.current !== null) {
-      window.clearTimeout(scrollAnimTimerRef.current);
-    }
-    wheelLockRef.current = true;
-    activeIndexRef.current = clamped;
-    setActiveIndex(clamped);
-    setIsPlaying(true);
-    setProgress(0);
-    el.scrollTo({ top: clamped * el.clientHeight, behavior });
-    scrollAnimTimerRef.current = window.setTimeout(() => {
-      wheelLockRef.current = false;
-      scrollAnimTimerRef.current = null;
-    }, behavior === 'smooth' ? 560 : 120);
-  };
-
-  // Intercept wheel / trackpad so a single flick always moves exactly one video
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 12) return;
-      e.preventDefault();
-      if (wheelLockRef.current) return;
-      const dir = e.deltaY > 0 ? 1 : -1;
-      const next = Math.max(
-        0,
-        Math.min(posts.length - 1, activeIndexRef.current + dir),
-      );
-      if (next !== activeIndexRef.current) {
-        scrollToIndex(next, 'smooth');
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [posts.length]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollAnimTimerRef.current !== null) {
-        window.clearTimeout(scrollAnimTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleScroll = () => {
-    if (wheelLockRef.current) return;
-    const el = scrollRef.current;
-    if (!el || el.clientHeight === 0) return;
-    const idx = Math.round(el.scrollTop / el.clientHeight);
-    if (idx !== activeIndex && idx >= 0 && idx < posts.length) {
-      setActiveIndex(idx);
-      setIsPlaying(true);
-      setProgress(0);
-    }
+  const scrollToIndex = (index: number) => {
+    stepTo(index);
   };
 
   const handleDeletePost = async (post: DesktopFeedPost) => {
@@ -438,12 +381,13 @@ export function DesktopDiscoverView({
 
   return (
     <div className="relative h-full w-full">
-      {/* Vertical Snap-Scroll Feed Container */}
+      {/* Strictly 1-Video-Per-Scroll Vertical Feed Container */}
       <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-y-contain"
+        ref={containerRef}
+        {...touchHandlers}
+        className="relative h-full w-full touch-none overflow-hidden"
       >
+        <div className="h-full w-full" style={trackStyle}>
         {posts.map((post, idx) => {
           const isCurrent = idx === activeIndex;
           const isLiked = hasInteraction('post', post.id, 'like');
@@ -743,6 +687,7 @@ export function DesktopDiscoverView({
             </section>
           );
         })}
+        </div>
       </div>
 
       {/* Subtle Floating Up/Down Feed Scroll Controls */}
