@@ -308,7 +308,7 @@ export function DesktopProfileView({
                 </p>
                 <button
                   type="button"
-                  onClick={openUploadVideo}
+                  onClick={() => openUploadVideo('upload')}
                   className="mt-4 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
                 >
                   Upload Your First Video

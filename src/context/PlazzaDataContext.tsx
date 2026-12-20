@@ -126,10 +126,16 @@ interface PlazzaDataContextValue {
   setAuthModalOpen: (open: boolean) => void;
   uploadModalOpen: boolean;
   setUploadModalOpen: (open: boolean) => void;
+  uploadModalMode: 'upload' | 'record';
   editProfileModalOpen: boolean;
   setEditProfileModalOpen: (open: boolean) => void;
-  openUploadVideo: () => void;
+  openUploadVideo: (mode?: 'upload' | 'record') => void;
   openEditProfile: () => void;
+  deletePost: (postId: string, mediaUrl?: string) => Promise<void>;
+  updatePostStatus: (
+    postId: string,
+    status: 'published' | 'scheduled' | 'draft',
+  ) => Promise<void>;
   ensureArtistProfile: (
     activeUser: User,
     displayName?: string,
@@ -179,6 +185,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [uploadModalMode, setUploadModalMode] = useState<'upload' | 'record'>('upload');
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const didAutoPromptRef = useRef(false);
 
@@ -194,7 +201,11 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       const [artistsRes, postsRes, releasesRes, liveRes, playlistsRes] =
         await Promise.all([
           supabase.from('artists').select('*').order('sort_order'),
-          supabase.from('posts').select('*').order('sort_order'),
+          supabase
+            .from('posts')
+            .select('*')
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: false }),
           supabase.from('releases').select('*').order('sort_order'),
           supabase.from('live_events').select('*').order('sort_order'),
           supabase.from('playlists').select('*').order('sort_order'),
@@ -308,13 +319,65 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshCatalog, loadInteractions, ensureArtistProfile]);
 
-  const openUploadVideo = useCallback(() => {
-    if (!session?.user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    setUploadModalOpen(true);
-  }, [session]);
+  const openUploadVideo = useCallback(
+    (mode: 'upload' | 'record' = 'upload') => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+      setUploadModalMode(mode);
+      setUploadModalOpen(true);
+    },
+    [session],
+  );
+
+  const deletePost = useCallback(
+    async (postId: string, mediaUrl?: string) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+      const { error } = await supabase
+        .from('posts')
+        .delete()
+        .eq('id', postId)
+        .eq('owner_user_id', session.user.id);
+      if (error) throw error;
+
+      // Best-effort cleanup of uploaded file in Supabase Storage
+      if (mediaUrl && mediaUrl.includes('/plazza-videos/')) {
+        const storagePath = mediaUrl.split('/plazza-videos/')[1]?.split('?')[0];
+        if (storagePath) {
+          await supabase.storage.from('plazza-videos').remove([storagePath]);
+        }
+      }
+      await refreshCatalog();
+    },
+    [session, refreshCatalog],
+  );
+
+  const updatePostStatus = useCallback(
+    async (postId: string, status: 'published' | 'scheduled' | 'draft') => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+      const metaText =
+        status === 'published'
+          ? 'Live on For You'
+          : status === 'scheduled'
+            ? 'Scheduled · Soon'
+            : 'Draft · Saved';
+      const { error } = await supabase
+        .from('posts')
+        .update({ status, meta_text: metaText })
+        .eq('id', postId)
+        .eq('owner_user_id', session.user.id);
+      if (error) throw error;
+      await refreshCatalog();
+    },
+    [session, refreshCatalog],
+  );
 
   const openEditProfile = useCallback(() => {
     if (!session?.user) {
@@ -439,10 +502,13 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         setAuthModalOpen,
         uploadModalOpen,
         setUploadModalOpen,
+        uploadModalMode,
         editProfileModalOpen,
         setEditProfileModalOpen,
         openUploadVideo,
         openEditProfile,
+        deletePost,
+        updatePostStatus,
         ensureArtistProfile,
         updateArtistProfile,
         hasInteraction,

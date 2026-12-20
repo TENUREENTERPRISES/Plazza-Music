@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import {
   BarChart3,
-  Calendar,
+  Camera,
   FileText,
-  MoreHorizontal,
-  Music,
   Radio,
+  Trash2,
   Upload,
+  UserCog,
 } from 'lucide-react';
 import { STUDIO_CONTENT_ITEMS, STUDIO_DRAFTS } from '../../data/mockData';
 import type { StudioTabId, TabId } from '../../types/plazza';
@@ -25,7 +25,14 @@ const STUDIO_TABS = [
 ];
 
 export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
-  const { openUploadVideo, posts: dbPosts } = usePlazzaData();
+  const {
+    user,
+    openUploadVideo,
+    openEditProfile,
+    deletePost,
+    updatePostStatus,
+    posts: dbPosts,
+  } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<StudioTabId>('create');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -38,6 +45,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
       thumbnailUrl: p.media_url,
       metaText: p.meta_text,
       status: p.status,
+      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
     }));
 
   const liveDrafts = dbPosts
@@ -49,15 +57,39 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
       thumbnailUrl: p.media_url,
       metaText: p.meta_text,
       status: p.status,
+      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
     }));
 
   const studioItems =
-    liveStudioItems.length > 0 ? liveStudioItems : STUDIO_CONTENT_ITEMS;
-  const draftItems = liveDrafts.length > 0 ? liveDrafts : STUDIO_DRAFTS;
+    liveStudioItems.length > 0
+      ? liveStudioItems
+      : STUDIO_CONTENT_ITEMS.map((i) => ({ ...i, canDelete: false }));
+  const draftItems =
+    liveDrafts.length > 0
+      ? liveDrafts
+      : STUDIO_DRAFTS.map((i) => ({ ...i, canDelete: false }));
 
   const handleAction = (label: string) => {
     setNotice(label);
-    window.setTimeout(() => setNotice(null), 2000);
+    window.setTimeout(() => setNotice(null), 2200);
+  };
+
+  const handleDelete = async (id: string, mediaUrl: string) => {
+    try {
+      await deletePost(id, mediaUrl);
+      handleAction('Video deleted from For You and Studio.');
+    } catch {
+      handleAction('Could not delete video.');
+    }
+  };
+
+  const handlePublish = async (id: string) => {
+    try {
+      await updatePostStatus(id, 'published');
+      handleAction('Published live to For You for everyone!');
+    } catch {
+      handleAction('Could not publish draft.');
+    }
   };
 
   return (
@@ -87,7 +119,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <button
                 type="button"
-                onClick={openUploadVideo}
+                onClick={() => openUploadVideo('upload')}
                 className="flex min-h-[210px] flex-col items-center justify-center rounded-[22px] border border-[#FF7A1A]/45 p-8 text-center transition-all hover:border-[#FF7A1A]/80 active:scale-[0.99] lg:col-span-7"
                 style={{
                   background:
@@ -101,27 +133,27 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                 <span className="font-display text-[20px] font-semibold text-white">
                   Upload Video
                 </span>
-                <span className="mt-1.5 max-w-[300px] text-[13px] text-[#B4B4BE]">
-                  Share your music video, live performance or behind-the-scenes studio session.
+                <span className="mt-1.5 max-w-[320px] text-[13px] text-[#B4B4BE]">
+                  Post permanently to For You for everyone with custom tags, caption and sound.
                 </span>
               </button>
 
               <div className="grid grid-cols-2 gap-3 lg:col-span-5">
                 <button
                   type="button"
-                  onClick={() => handleAction('New Release composer opened')}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.1] bg-[#131317]/95 p-5 transition-colors hover:border-white/25 active:scale-[0.98]"
+                  onClick={() => openUploadVideo('record')}
+                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#FF7A1A]/45 bg-[#191310] p-5 transition-colors hover:border-[#FF7A1A] active:scale-[0.98]"
                 >
-                  <Music className="h-6 w-6 text-white" strokeWidth={1.7} />
-                  <span className="text-[13.5px] font-medium text-white">New Release</span>
+                  <Camera className="h-6 w-6 text-[#FF9B4A]" strokeWidth={1.8} />
+                  <span className="text-[13.5px] font-semibold text-white">Record Now</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleAction('Anticipated drops manager')}
+                  onClick={openEditProfile}
                   className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.1] bg-[#131317]/95 p-5 transition-colors hover:border-white/25 active:scale-[0.98]"
                 >
-                  <Calendar className="h-6 w-6 text-white" strokeWidth={1.7} />
-                  <span className="text-[13.5px] font-medium text-white">Anticipated</span>
+                  <UserCog className="h-6 w-6 text-white" strokeWidth={1.7} />
+                  <span className="text-[13.5px] font-medium text-white">Edit Bio</span>
                 </button>
                 <button
                   type="button"
@@ -138,7 +170,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                 >
                   <FileText className="h-6 w-6 text-white" strokeWidth={1.7} />
                   <span className="text-[13.5px] font-medium text-white">
-                    Drafts ({STUDIO_DRAFTS.length})
+                    Drafts ({draftItems.length})
                   </span>
                 </button>
               </div>
@@ -185,13 +217,16 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                           <span className="truncate">{item.metaText}</span>
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={`Options for ${item.title}`}
-                        className="p-1 text-[#C8C8D0] hover:text-white"
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
+                      {item.canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(item.id, item.thumbnailUrl)}
+                          aria-label={`Delete ${item.title}`}
+                          className="rounded-lg p-1.5 text-[#A4A4AE] transition-colors hover:bg-red-500/15 hover:text-red-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -249,11 +284,32 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                         {draft.duration}
                       </span>
                     </div>
-                    <div className="p-4">
-                      <p className="truncate text-[14.5px] font-semibold text-white">
-                        {draft.title}
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-[#FF9B4A]">{draft.metaText}</p>
+                    <div className="flex items-center justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate text-[14.5px] font-semibold text-white">
+                          {draft.title}
+                        </p>
+                        <p className="mt-0.5 text-[12px] text-[#FF9B4A]">{draft.metaText}</p>
+                      </div>
+                      {draft.canDelete && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handlePublish(draft.id)}
+                            className="rounded-full bg-[#FF7A1A]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFB076] hover:bg-[#FF7A1A]/30"
+                          >
+                            Post
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(draft.id, draft.thumbnailUrl)}
+                            aria-label={`Delete ${draft.title}`}
+                            className="rounded-lg p-1 text-[#A4A4AE] hover:text-red-400"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

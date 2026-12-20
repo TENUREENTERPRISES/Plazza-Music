@@ -1,30 +1,147 @@
-import { useState } from 'react';
-import { Film, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  Circle,
+  Film,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Square,
+  Tag,
+  Upload,
+  X,
+} from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
-const GENRE_OPTIONS = ['Pop', 'Indie', 'R&B', 'Rap', 'Rock', 'Acoustic', 'Electronic'];
+const SUGGESTED_TAGS = ['Live', 'Acoustic', 'Pop', 'Indie', 'R&B', 'Rap', 'Studio', 'New Release'];
 
 export function UploadVideoModal() {
   const {
     uploadModalOpen,
     setUploadModalOpen,
+    uploadModalMode,
     user,
     ensureArtistProfile,
     refreshCatalog,
   } = usePlazzaData();
 
+  const [mode, setMode] = useState<'upload' | 'record'>('upload');
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
   const [title, setTitle] = useState('');
   const [trackTitle, setTrackTitle] = useState('');
-  const [genre, setGenre] = useState('Pop');
   const [caption, setCaption] = useState('');
+  const [tagInput, setTagInput] = useState('');
+  const [tags, setTags] = useState<string[]>(['Music Video', 'Pop', 'New Release']);
   const [status, setStatus] = useState<'published' | 'scheduled' | 'draft'>('published');
+
+  // Camera recording state
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const stopCamera = () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    setCameraActive(false);
+    setRecording(false);
+  };
+
+  useEffect(() => {
+    if (uploadModalOpen) {
+      setMode(uploadModalMode);
+      setError(null);
+    } else {
+      stopCamera();
+    }
+    return () => {
+      stopCamera();
+    };
+  }, [uploadModalOpen, uploadModalMode]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => {
+      setRecordSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
   if (!uploadModalOpen || !user) return null;
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const startCamera = async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: true,
+      });
+      mediaStreamRef.current = stream;
+      setCameraActive(true);
+      window.setTimeout(() => {
+        if (liveVideoRef.current) {
+          liveVideoRef.current.srcObject = stream;
+          void liveVideoRef.current.play();
+        }
+      }, 40);
+    } catch {
+      setError('Camera/microphone access denied. Allow permissions or upload a video file instead.');
+    }
+  };
+
+  const startRecording = () => {
+    const stream = mediaStreamRef.current;
+    if (!stream) return;
+    chunksRef.current = [];
+    setRecordSeconds(0);
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : 'video/webm';
+    const recorder = new MediaRecorder(stream, { mimeType });
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunksRef.current.push(ev.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunksRef.current, { type: 'video/webm' });
+      const recordedFile = new File([blob], `plazza-recording-${Date.now()}.webm`, {
+        type: 'video/webm',
+      });
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setVideoFile(recordedFile);
+      setPreviewUrl(URL.createObjectURL(blob));
+      if (!title) setTitle('Live Recording');
+      stopCamera();
+    };
+    recorderRef.current = recorder;
+    recorder.start();
+    setRecording(true);
+  };
+
+  const stopRecording = () => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -42,14 +159,29 @@ export function UploadVideoModal() {
     }
   };
 
+  const addTag = (raw: string) => {
+    const cleaned = raw.trim().replace(/^#/, '');
+    if (!cleaned || tags.length >= 6 || tags.includes(cleaned)) return;
+    setTags((prev) => [...prev, cleaned]);
+    setTagInput('');
+  };
+
+  const removeTag = (label: string) => {
+    setTags((prev) => prev.filter((t) => t !== label));
+  };
+
   const resetAndClose = () => {
+    stopCamera();
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
     setVideoFile(null);
     setTitle('');
     setTrackTitle('');
     setCaption('');
+    setTags(['Music Video', 'Pop', 'New Release']);
+    setTagInput('');
     setStatus('published');
+    setRecordSeconds(0);
     setError(null);
     setUploadModalOpen(false);
   };
@@ -57,7 +189,7 @@ export function UploadVideoModal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!videoFile) {
-      setError('Please choose a video file (MP4, WebM, or MOV).');
+      setError('Please upload or record a video first.');
       return;
     }
     setUploading(true);
@@ -72,7 +204,7 @@ export function UploadVideoModal() {
       const { error: uploadError } = await supabase.storage
         .from('plazza-videos')
         .upload(path, videoFile, {
-          contentType: videoFile.type || 'video/mp4',
+          contentType: videoFile.type || 'video/webm',
           upsert: true,
         });
 
@@ -84,6 +216,10 @@ export function UploadVideoModal() {
 
       const publicUrl = pubData.publicUrl;
       const postId = `post-${Date.now()}`;
+      const structuredTags = tags.map((label, idx) => ({
+        label,
+        variant: idx === 0 ? 'music' : idx === tags.length - 1 ? 'featured' : 'dot',
+      }));
 
       const { error: insertError } = await supabase.from('posts').insert({
         id: postId,
@@ -91,17 +227,17 @@ export function UploadVideoModal() {
         owner_user_id: user.id,
         feed_scope: 'for_you',
         title: title.trim() || 'Untitled Performance',
-        subtitle: caption.trim() || `${title.trim()} — Uploaded on PLAZZA Music`,
+        subtitle: caption.trim() || `${title.trim()} — Live on PLAZZA Music`,
         caption_line_1: title.trim(),
         caption_line_2: caption.trim() || 'Out now on PLAZZA Music.',
         media_url: publicUrl,
         mobile_media_url: publicUrl,
         track_title: trackTitle.trim() || title.trim(),
-        duration: '0:00',
+        duration: recordSeconds > 0 ? formatTimer(recordSeconds) : '0:00',
         status,
         meta_text:
           status === 'published'
-            ? 'Just now · New upload'
+            ? 'Live on For You'
             : status === 'scheduled'
               ? 'Scheduled · Soon'
               : 'Draft · Saved',
@@ -111,11 +247,7 @@ export function UploadVideoModal() {
         shares_label: '0',
         views_label: '0',
         object_position: 'center',
-        tags: [
-          { label: 'Music Video', variant: 'music' },
-          { label: genre, variant: 'dot' },
-          { label: 'New Upload', variant: 'featured' },
-        ],
+        tags: structuredTags,
         show_in_studio: true,
         show_in_profile_grid: true,
         sort_order: 0,
@@ -134,63 +266,173 @@ export function UploadVideoModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
-      aria-label="Upload Video"
+      aria-label="PLAZZA Creator Studio"
+      onClick={resetAndClose}
     >
-      <div className="relative max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-[26px] border border-[#FF7A1A]/35 bg-[#111115] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_45px_rgba(255,107,26,0.14)]">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative max-h-[92vh] w-full max-w-[560px] overflow-y-auto rounded-[26px] border border-[#FF7A1A]/35 bg-[#111115] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.9),0_0_45px_rgba(255,107,26,0.14)]"
+      >
         <button
           type="button"
           onClick={resetAndClose}
-          aria-label="Close uploader"
+          aria-label="Close studio"
           className="absolute right-4 top-4 rounded-full p-1.5 text-[#A4A4AE] transition-colors hover:bg-white/10 hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <h2 className="font-display text-[21px] font-bold text-white">
-          Upload Video
+        <h2 className="font-display text-[22px] font-bold text-white">
+          Create Video Post
         </h2>
-        <p className="mt-1 text-[12.5px] text-[#A4A4AE]">
-          Uploads directly to Supabase Storage and publishes to your PLAZZA Music feed.
+        <p className="mt-0.5 text-[12.5px] text-[#A4A4AE]">
+          Published videos stay live on <span className="text-[#FF9B4A]">For You</span> for everyone until you delete them.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {/* File Dropzone / Preview */}
-          <label className="flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[#FF7A1A]/55 bg-[#161210] p-4 text-center transition-colors hover:border-[#FF7A1A]">
-            {previewUrl ? (
-              <div className="w-full space-y-2">
-                <video
-                  src={previewUrl}
-                  controls
-                  muted
-                  className="max-h-[200px] w-full rounded-xl bg-black object-contain"
-                />
-                <p className="flex items-center justify-center gap-1.5 text-[12px] text-[#FFC091]">
-                  <Film className="h-3.5 w-3.5" />
-                  {videoFile?.name} (click to replace)
-                </p>
-              </div>
-            ) : (
-              <div className="py-5">
-                <Upload className="mx-auto mb-2 h-7 w-7 text-[#FF8A38]" strokeWidth={1.8} />
-                <p className="text-[13.5px] font-semibold text-white">
-                  Choose a video file
-                </p>
-                <p className="mt-0.5 text-[11.5px] text-[#A4A4AE]">
-                  MP4, WebM, or MOV · up to 50 MB
-                </p>
-              </div>
-            )}
-            <input
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-          </label>
+        {/* TikTok-style Upload / Record Now Switcher */}
+        <div className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-[#16161B] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              stopCamera();
+              setMode('upload');
+            }}
+            className={`flex items-center justify-center gap-2 rounded-full py-2 text-[13px] font-semibold transition-all ${
+              mode === 'upload'
+                ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.4)]'
+                : 'text-[#A4A4AE] hover:text-white'
+            }`}
+          >
+            <Upload className="h-4 w-4" />
+            Upload Video
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('record');
+              if (!previewUrl) void startCamera();
+            }}
+            className={`flex items-center justify-center gap-2 rounded-full py-2 text-[13px] font-semibold transition-all ${
+              mode === 'record'
+                ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.4)]'
+                : 'text-[#A4A4AE] hover:text-white'
+            }`}
+          >
+            <Camera className="h-4 w-4" />
+            Record Now
+          </button>
+        </div>
 
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {/* Upload or Live Camera Area */}
+          {mode === 'record' && !previewUrl ? (
+            <div className="relative overflow-hidden rounded-2xl border border-[#FF7A1A]/45 bg-black">
+              {cameraActive ? (
+                <>
+                  <video
+                    ref={liveVideoRef}
+                    muted
+                    playsInline
+                    className="h-[240px] w-full scale-x-[-1] object-cover"
+                  />
+                  {recording && (
+                    <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#E5252A] px-2.5 py-1 text-[11px] font-bold text-white">
+                      <Circle className="h-2.5 w-2.5 animate-pulse fill-white" />
+                      REC {formatTimer(recordSeconds)}
+                    </span>
+                  )}
+                  <div className="absolute inset-x-0 bottom-3 flex justify-center">
+                    {recording ? (
+                      <button
+                        type="button"
+                        onClick={stopRecording}
+                        className="flex items-center gap-2 rounded-full bg-[#E5252A] px-5 py-2 text-[13px] font-semibold text-white shadow-lg"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-white" />
+                        Stop Recording
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={startRecording}
+                        className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-5 py-2 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.5)]"
+                      >
+                        <Circle className="h-3.5 w-3.5 fill-white" />
+                        Start Recording
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="flex h-[200px] flex-col items-center justify-center p-4 text-center">
+                  <Camera className="mb-2 h-7 w-7 text-[#FF8A38]" />
+                  <p className="text-[13.5px] font-medium text-white">
+                    Camera ready to record
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void startCamera()}
+                    className="mt-3 rounded-full border border-[#FF7A1A]/75 bg-[#FF7A1A]/15 px-4 py-1.5 text-[12.5px] font-semibold text-[#FFB076]"
+                  >
+                    Enable Camera & Mic
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-dashed border-[#FF7A1A]/55 bg-[#161210] p-4 text-center">
+              {previewUrl ? (
+                <div className="space-y-2">
+                  <video
+                    src={previewUrl}
+                    controls
+                    muted
+                    className="max-h-[210px] w-full rounded-xl bg-black object-contain"
+                  />
+                  <div className="flex items-center justify-center gap-4 text-[12px]">
+                    <span className="flex items-center gap-1 text-[#FFC091]">
+                      <Film className="h-3.5 w-3.5" />
+                      {videoFile?.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        URL.revokeObjectURL(previewUrl);
+                        setPreviewUrl(null);
+                        setVideoFile(null);
+                        if (mode === 'record') void startCamera();
+                      }}
+                      className="flex items-center gap-1 text-[#A4A4AE] hover:text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Replace
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label className="block cursor-pointer py-5">
+                  <Upload className="mx-auto mb-2 h-7 w-7 text-[#FF8A38]" strokeWidth={1.8} />
+                  <p className="text-[13.5px] font-semibold text-white">
+                    Choose a video file
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-[#A4A4AE]">
+                    MP4, WebM, or MOV · up to 50 MB
+                  </p>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
+          {/* Title & Track */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               type="text"
@@ -198,49 +440,98 @@ export function UploadVideoModal() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Video title"
-              className="h-[42px] w-full rounded-full border border-white/[0.12] bg-[#18181D] px-4 text-[13.5px] text-white placeholder-[#8E8E98] outline-none focus:border-[#FF7A1A]/70"
+              className="h-[42px] w-full rounded-xl border border-white/[0.12] bg-[#18181D] px-3.5 text-[13.5px] text-white placeholder-[#7A7A86] outline-none focus:border-[#FF7A1A]/75"
             />
             <input
               type="text"
               value={trackTitle}
               onChange={(e) => setTrackTitle(e.target.value)}
-              placeholder="Track name (optional)"
-              className="h-[42px] w-full rounded-full border border-white/[0.12] bg-[#18181D] px-4 text-[13.5px] text-white placeholder-[#8E8E98] outline-none focus:border-[#FF7A1A]/70"
+              placeholder="Sound / track name"
+              className="h-[42px] w-full rounded-xl border border-white/[0.12] bg-[#18181D] px-3.5 text-[13.5px] text-white placeholder-[#7A7A86] outline-none focus:border-[#FF7A1A]/75"
             />
           </div>
 
+          {/* Caption / Bio */}
           <textarea
             rows={2}
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            placeholder="Caption or performance details..."
-            className="w-full rounded-2xl border border-white/[0.12] bg-[#18181D] px-4 py-2.5 text-[13.5px] text-white placeholder-[#8E8E98] outline-none focus:border-[#FF7A1A]/70"
+            placeholder="Write a caption, story, or bio note for this video..."
+            className="w-full rounded-xl border border-white/[0.12] bg-[#18181D] px-3.5 py-2.5 text-[13.5px] text-white placeholder-[#7A7A86] outline-none focus:border-[#FF7A1A]/75"
           />
 
-          <div className="grid grid-cols-2 gap-3">
-            <select
-              value={genre}
-              onChange={(e) => setGenre(e.target.value)}
-              aria-label="Genre"
-              className="h-[42px] w-full rounded-full border border-white/[0.12] bg-[#18181D] px-4 text-[13.5px] text-white outline-none focus:border-[#FF7A1A]/70"
-            >
-              {GENRE_OPTIONS.map((g) => (
-                <option key={g} value={g} className="bg-[#18181D]">
-                  {g}
-                </option>
-              ))}
-            </select>
+          {/* Interactive Tags Editor */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-[38px] flex-1 items-center gap-2 rounded-xl border border-white/[0.12] bg-[#18181D] px-3 focus-within:border-[#FF7A1A]/75">
+                <Tag className="h-3.5 w-3.5 shrink-0 text-[#FF8A38]" />
+                <input
+                  type="text"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addTag(tagInput);
+                    }
+                  }}
+                  placeholder="Add tag (press Enter)"
+                  className="w-full bg-transparent text-[12.5px] text-white placeholder-[#7A7A86] outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => addTag(tagInput)}
+                className="flex h-[38px] items-center gap-1 rounded-xl border border-[#FF7A1A]/60 bg-[#FF7A1A]/15 px-3 text-[12px] font-semibold text-[#FFB076]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
 
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#FF7A1A]/65 bg-[#FF7A1A]/18 px-2.5 py-0.5 text-[11.5px] font-medium text-[#FFD2B0]"
+                >
+                  #{t}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(t)}
+                    aria-label={`Remove ${t}`}
+                    className="hover:text-white"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+              {SUGGESTED_TAGS.filter((s) => !tags.includes(s)).slice(0, 4).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => addTag(s)}
+                  className="rounded-full border border-white/10 bg-[#1A1A20] px-2.5 py-0.5 text-[11px] text-[#A4A4AE] hover:border-white/25 hover:text-white"
+                >
+                  + {s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Publish Visibility */}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[12.5px] text-[#A4A4AE]">Post visibility</span>
             <select
               value={status}
               onChange={(e) =>
                 setStatus(e.target.value as 'published' | 'scheduled' | 'draft')
               }
               aria-label="Publish status"
-              className="h-[42px] w-full rounded-full border border-white/[0.12] bg-[#18181D] px-4 text-[13.5px] text-white outline-none focus:border-[#FF7A1A]/70"
+              className="h-[38px] rounded-xl border border-white/[0.12] bg-[#18181D] px-3.5 text-[13px] text-white outline-none focus:border-[#FF7A1A]/75"
             >
               <option value="published" className="bg-[#18181D]">
-                Publish Now
+                Publish to For You (Public)
               </option>
               <option value="scheduled" className="bg-[#18181D]">
                 Schedule
@@ -268,9 +559,10 @@ export function UploadVideoModal() {
             <button
               type="submit"
               disabled={uploading}
-              className="rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:opacity-60"
+              className="flex items-center gap-2 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:opacity-60"
             >
-              {uploading ? 'Uploading...' : 'Upload & Post'}
+              {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{uploading ? 'Posting...' : 'Post to PLAZZA'}</span>
             </button>
           </div>
         </form>

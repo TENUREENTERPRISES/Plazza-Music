@@ -65,7 +65,7 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
             {/* Warm Orange-Bordered Upload Video Hero Card */}
             <button
               type="button"
-              onClick={openUploadVideo}
+              onClick={() => openUploadVideo('upload')}
               className="flex w-full flex-col items-center justify-center rounded-2xl border border-[#FF7A1A]/45 px-5 py-6 text-center transition-all hover:border-[#FF7A1A]/75 active:scale-[0.99]"
               style={{
                 background:
