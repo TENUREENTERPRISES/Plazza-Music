@@ -281,7 +281,7 @@ export function UploadVideoModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-md sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="PLAZZA Creator Studio"
@@ -289,7 +289,7 @@ export function UploadVideoModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[92vh] w-full max-w-[560px] overflow-y-auto rounded-[26px] border border-[#FF7A1A]/35 bg-[#111115] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.9),0_0_45px_rgba(255,107,26,0.14)]"
+        className="relative my-auto max-h-[calc(100dvh-24px)] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-[26px] border border-[#FF7A1A]/35 bg-[#111115] p-5 pb-12 shadow-[0_24px_80px_rgba(0,0,0,0.9),0_0_45px_rgba(255,107,26,0.14)] sm:max-h-[92dvh] sm:p-6"
       >
         <button
           type="button"
@@ -316,7 +316,7 @@ export function UploadVideoModal() {
         {step === 'preview' && previewUrl ? (
           <div className="mt-5 flex flex-col items-center space-y-5">
             {/* Exact For You Vertical Card Preview */}
-            <div className="relative h-[420px] aspect-[9/16] overflow-hidden rounded-[22px] border border-white/[0.14] bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85),0_0_35px_rgba(255,107,26,0.16)]">
+            <div className="relative h-[min(420px,54dvh)] aspect-[9/16] overflow-hidden rounded-[22px] border border-white/[0.14] bg-black shadow-[0_24px_70px_rgba(0,0,0,0.85),0_0_35px_rgba(255,107,26,0.16)]">
               <video
                 src={previewUrl}
                 controls
