@@ -8,15 +8,18 @@ interface UseSingleStepFeedOptions {
 }
 
 /**
- * Guarantees strictly 1-video-at-a-time navigation for wheel, trackpad inertia,
- * and touch swiping. Mutates the track's GPU transform directly during touch
- * drags so React never re-renders mid-swipe, keeping motion silky smooth.
+ * TikTok-style single-video vertical feed controller:
+ * - Fast, crisp launch with silky deceleration (260ms ease-out quint-like curve)
+ * - 1:1 thumb drag tracking on touch with velocity-based flick commit
+ * - Strict 1-video-per-gesture wheel/trackpad handling that swallows inertia tails
+ *   without feeling sluggish on consecutive flicks
+ * - Direct DOM transform updates during drag (zero React re-renders per frame)
  */
 export function useSingleStepFeed({
   itemCount,
   activeIndex,
   onChangeIndex,
-  transitionMs = 300,
+  transitionMs = 260,
 }: UseSingleStepFeedOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -30,7 +33,9 @@ export function useSingleStepFeed({
   const wheelIdleTimerRef = useRef<number | null>(null);
 
   const touchStartYRef = useRef<number | null>(null);
-  const touchStartTimeRef = useRef(0);
+  const touchLastYRef = useRef<number>(0);
+  const touchLastTimeRef = useRef<number>(0);
+  const touchVelocityRef = useRef<number>(0);
 
   activeIndexRef.current = activeIndex;
   itemCountRef.current = itemCount;
@@ -41,9 +46,12 @@ export function useSingleStepFeed({
       const track = trackRef.current;
       if (!track) return;
       track.style.transition = animate
-        ? `transform ${transitionMs}ms cubic-bezier(0.25, 1, 0.5, 1)`
+        ? `transform ${transitionMs}ms cubic-bezier(0.18, 0.9, 0.25, 1)`
         : 'none';
-      track.style.transform = `translate3d(0, calc(-${index * 100}% + ${offsetPx}px), 0)`;
+      track.style.transform =
+        offsetPx === 0
+          ? `translate3d(0, -${index * 100}%, 0)`
+          : `translate3d(0, calc(-${index * 100}% + ${offsetPx}px), 0)`;
     },
     [transitionMs],
   );
@@ -74,12 +82,12 @@ export function useSingleStepFeed({
       animTimerRef.current = window.setTimeout(() => {
         animLockRef.current = false;
         animTimerRef.current = null;
-      }, transitionMs + 90);
+      }, transitionMs + 20);
     },
     [applyTransform, transitionMs],
   );
 
-  // Strict single-step wheel & trackpad inertia swallowing
+  // Strict 1-step wheel / trackpad controller: swallows inertia tail cleanly
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -97,9 +105,9 @@ export function useSingleStepFeed({
       wheelIdleTimerRef.current = window.setTimeout(() => {
         gestureConsumedRef.current = false;
         wheelIdleTimerRef.current = null;
-      }, 280);
+      }, 200);
 
-      if (absY < 12) return;
+      if (absY < 15) return;
       if (animLockRef.current || gestureConsumedRef.current) return;
 
       gestureConsumedRef.current = true;
@@ -128,25 +136,37 @@ export function useSingleStepFeed({
     };
   }, []);
 
-  // Touch handlers: direct DOM transform = zero React re-renders during drag
+  // Touch handlers: 1:1 finger tracking + velocity-based flick commit (TikTok feel)
   const onTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
-    touchStartYRef.current = e.touches[0].clientY;
-    touchStartTimeRef.current = Date.now();
+    const y = e.touches[0].clientY;
+    const now = performance.now();
+    touchStartYRef.current = y;
+    touchLastYRef.current = y;
+    touchLastTimeRef.current = now;
+    touchVelocityRef.current = 0;
   }, []);
 
   const onTouchMove = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
       if (touchStartYRef.current === null || e.touches.length !== 1) return;
-      const rawDy = e.touches[0].clientY - touchStartYRef.current;
+      const y = e.touches[0].clientY;
+      const now = performance.now();
+      const dt = Math.max(1, now - touchLastTimeRef.current);
+      touchVelocityRef.current = (y - touchLastYRef.current) / dt; // px/ms
+      touchLastYRef.current = y;
+      touchLastTimeRef.current = now;
+
+      const rawDy = y - touchStartYRef.current;
       const height = containerRef.current?.clientHeight || 600;
       const idx = activeIndexRef.current;
       const count = itemCountRef.current;
 
       const atTopEdge = idx === 0 && rawDy > 0;
       const atBottomEdge = idx >= count - 1 && rawDy < 0;
-      const clamped = Math.max(-height * 0.85, Math.min(height * 0.85, rawDy));
-      applyTransform(idx, atTopEdge || atBottomEdge ? clamped * 0.2 : clamped, false);
+      const clamped = Math.max(-height, Math.min(height, rawDy));
+      // Subtle TikTok rubber-band resistance only at first/last video
+      applyTransform(idx, atTopEdge || atBottomEdge ? clamped * 0.22 : clamped, false);
     },
     [applyTransform],
   );
@@ -161,11 +181,15 @@ export function useSingleStepFeed({
         return;
       }
       const dy = e.changedTouches[0].clientY - startY;
-      const dt = Math.max(1, Date.now() - touchStartTimeRef.current);
-      const isSwipe = Math.abs(dy) > 55 || (Math.abs(dy) > 24 && dt < 220);
+      const height = containerRef.current?.clientHeight || 600;
+      const velocity = touchVelocityRef.current; // px/ms (negative = swiped up)
 
-      if (isSwipe && !animLockRef.current) {
-        stepTo(dy < 0 ? activeIndexRef.current + 1 : activeIndexRef.current - 1);
+      const draggedFarEnough = Math.abs(dy) >= height * 0.18;
+      const flickedFastEnough = Math.abs(velocity) >= 0.35 && Math.abs(dy) >= 20;
+
+      if ((draggedFarEnough || flickedFastEnough) && !animLockRef.current) {
+        const dir = draggedFarEnough ? (dy < 0 ? 1 : -1) : velocity < 0 ? 1 : -1;
+        stepTo(activeIndexRef.current + dir);
       } else {
         applyTransform(activeIndexRef.current, 0, true);
       }
