@@ -226,7 +226,7 @@ export function DesktopProfileView({
     <div className="no-scrollbar h-full w-full overflow-y-auto">
       <div className="mx-auto w-full max-w-[1120px] space-y-6 px-8 pb-12 pt-6">
         {/* Top Heading */}
-        <header className="flex items-end justify-between gap-4 pr-28">
+        <header className="flex items-end justify-between gap-4 pr-56">
           <div>
             <h1 className="font-display text-[30px] font-bold leading-none tracking-[-0.025em] text-white">
               {headerTitle}

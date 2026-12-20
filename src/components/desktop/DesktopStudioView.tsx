@@ -96,7 +96,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
   return (
     <div className="no-scrollbar h-full w-full overflow-y-auto">
       <div className="mx-auto w-full max-w-[1120px] space-y-7 px-8 pb-12 pt-6">
-        <header className="flex flex-wrap items-end justify-between gap-4 pr-28">
+        <header className="flex flex-wrap items-end justify-between gap-4 pr-56">
           <div>
             <h1 className="font-display text-[30px] font-bold leading-none tracking-[-0.025em] text-white">
               Studio
