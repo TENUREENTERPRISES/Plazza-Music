@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AtSign,
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   Mail,
   Music2,
   Radio,
+  ShieldCheck,
   Sparkles,
   Upload,
   User,
@@ -17,6 +18,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
+
+type AuthMode = 'signin' | 'signup' | 'verify' | 'reset';
 
 export function AuthModal() {
   const {
@@ -30,15 +33,27 @@ export function AuthModal() {
     connected,
   } = usePlazzaData();
 
-  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [mode, setMode] = useState<AuthMode>('signin');
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
 
   const passwordScore = useMemo(() => {
     if (!password) return 0;
@@ -53,10 +68,56 @@ export function AuthModal() {
 
   if (!authModalOpen) return null;
 
-  const switchMode = (next: 'signin' | 'signup' | 'reset') => {
+  const switchMode = (next: AuthMode) => {
     setMode(next);
     setError(null);
     setMessage(null);
+  };
+
+  const handleOtpChange = (index: number, raw: string) => {
+    const cleaned = raw.replace(/\D/g, '');
+    if (!cleaned) {
+      setOtpDigits((prev) => prev.map((d, i) => (i === index ? '' : d)));
+      return;
+    }
+    // Handle paste of full 6-digit code
+    if (cleaned.length > 1) {
+      const chars = cleaned.slice(0, 6).split('');
+      setOtpDigits((prev) => prev.map((_, i) => chars[i] ?? ''));
+      const focusIdx = Math.min(chars.length, 5);
+      otpRefs.current[focusIdx]?.focus();
+      return;
+    }
+    setOtpDigits((prev) => prev.map((d, i) => (i === index ? cleaned : d)));
+    if (index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!email || resendCooldown > 0) return;
+    setResending(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+      });
+      if (resendError) throw resendError;
+      setResendCooldown(30);
+      setMessage('A new 6-digit verification code has been sent to your email.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend code.');
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,7 +127,40 @@ export function AuthModal() {
     setMessage(null);
 
     try {
-      if (mode === 'reset') {
+      if (mode === 'verify') {
+        const token = otpDigits.join('');
+        if (token.length !== 6) {
+          throw new Error('Please enter the 6-digit code sent to your email.');
+        }
+
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          email,
+          token,
+          type: 'signup',
+        });
+
+        if (verifyError) {
+          // Fallback for email OTP type
+          const fallback = await supabase.auth.verifyOtp({
+            email,
+            token,
+            type: 'email',
+          });
+          if (fallback.error) throw fallback.error;
+          if (fallback.data.user) {
+            await ensureArtistProfile(fallback.data.user, displayName, handle);
+            await refreshCatalog();
+          }
+          setAuthModalOpen(false);
+          return;
+        }
+
+        if (data.user) {
+          await ensureArtistProfile(data.user, displayName, handle);
+          await refreshCatalog();
+        }
+        setAuthModalOpen(false);
+      } else if (mode === 'reset') {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(
           email,
           { redirectTo: window.location.origin },
@@ -77,6 +171,12 @@ export function AuthModal() {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            data: {
+              display_name: displayName.trim(),
+              handle: handle.trim(),
+            },
+          },
         });
         if (signUpError) throw signUpError;
 
@@ -85,9 +185,11 @@ export function AuthModal() {
           await refreshCatalog();
           setAuthModalOpen(false);
         } else {
-          setMessage(
-            'Account created! Check your email to confirm your account, then sign in.',
-          );
+          setOtpDigits(['', '', '', '', '', '']);
+          setResendCooldown(30);
+          setMode('verify');
+          setMessage(`We sent a 6-digit verification code to ${email}.`);
+          window.setTimeout(() => otpRefs.current[0]?.focus(), 80);
         }
       } else {
         const { data, error: signInError } =
@@ -218,7 +320,6 @@ export function AuthModal() {
 
         {/* Right Auth Panel */}
         <div className="relative flex flex-col justify-center p-6 sm:p-8">
-          {/* Mobile-only Logo */}
           <div className="mb-4 flex flex-col items-center text-center md:hidden">
             <PlazzaLogo className="mb-2 h-12 w-12" />
           </div>
@@ -267,24 +368,34 @@ export function AuthModal() {
             <div className="space-y-5">
               {/* Heading */}
               <div className="pr-8">
+                {mode === 'verify' && (
+                  <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#FF7A1A]/45 bg-[#FF7A1A]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFC091]">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Email Verification
+                  </span>
+                )}
                 <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-white">
                   {mode === 'signin'
                     ? 'Welcome back'
                     : mode === 'signup'
                       ? 'Create your account'
-                      : 'Reset password'}
+                      : mode === 'verify'
+                        ? 'Enter your code'
+                        : 'Reset password'}
                 </h2>
                 <p className="mt-1 text-[13px] text-[#A4A4AE]">
                   {mode === 'signin'
                     ? 'Sign in to sync your likes, playlists and uploads.'
                     : mode === 'signup'
-                      ? 'Claim your creator handle and start uploading.'
-                      : 'Enter your email and we will send you a reset link.'}
+                      ? 'We will email you a 6-digit code to verify your account.'
+                      : mode === 'verify'
+                        ? `Enter the 6-digit code sent to ${email}`
+                        : 'Enter your email and we will send you a reset link.'}
                 </p>
               </div>
 
               {/* Segmented Sign In / Sign Up Switcher */}
-              {mode !== 'reset' && (
+              {(mode === 'signin' || mode === 'signup') && (
                 <div className="grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-[#141419] p-1">
                   <button
                     type="button"
@@ -313,116 +424,161 @@ export function AuthModal() {
 
               {/* Form */}
               <form onSubmit={handleSubmit} className="space-y-3">
-                {mode === 'signup' && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
-                      <User className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
-                      <input
-                        type="text"
-                        required
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder="Artist name"
-                        className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
-                      />
-                    </label>
-                    <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
-                      <AtSign className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
-                      <input
-                        type="text"
-                        required
-                        value={handle}
-                        onChange={(e) => setHandle(e.target.value)}
-                        placeholder="handle"
-                        className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
-                      />
-                    </label>
-                  </div>
-                )}
+                {mode === 'verify' ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-6 gap-2">
+                      {otpDigits.map((digit, i) => (
+                        <input
+                          key={i}
+                          ref={(el) => {
+                            otpRefs.current[i] = el;
+                          }}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={digit}
+                          onChange={(e) => handleOtpChange(i, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(i, e)}
+                          aria-label={`Digit ${i + 1}`}
+                          className="h-[52px] w-full rounded-xl border border-white/[0.14] bg-[#16161B] text-center font-display text-[20px] font-bold text-white outline-none transition-all focus:border-[#FF7A1A] focus:shadow-[0_0_0_3px_rgba(255,107,26,0.18)]"
+                        />
+                      ))}
+                    </div>
 
-                <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
-                  <Mail className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Email address"
-                    autoComplete="email"
-                    className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
-                  />
-                </label>
-
-                {mode !== 'reset' && (
-                  <div className="space-y-2">
-                    <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
-                      <Lock className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={6}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Password (min. 6 characters)"
-                        autoComplete={
-                          mode === 'signin' ? 'current-password' : 'new-password'
-                        }
-                        className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
-                      />
+                    <div className="flex items-center justify-between text-[12px]">
                       <button
                         type="button"
-                        onClick={() => setShowPassword((s) => !s)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="text-[#8E8E98] transition-colors hover:text-white"
+                        onClick={handleResendCode}
+                        disabled={resendCooldown > 0 || resending}
+                        className="font-medium text-[#FF9B4A] transition-colors hover:text-[#FFC091] disabled:cursor-not-allowed disabled:text-[#767680]"
                       >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
+                        {resending
+                          ? 'Sending...'
+                          : resendCooldown > 0
+                            ? `Resend code in ${resendCooldown}s`
+                            : 'Resend code'}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => switchMode('signup')}
+                        className="text-[#A4A4AE] hover:text-white"
+                      >
+                        Change email
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {mode === 'signup' && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
+                          <User className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
+                          <input
+                            type="text"
+                            required
+                            value={displayName}
+                            onChange={(e) => setDisplayName(e.target.value)}
+                            placeholder="Artist name"
+                            className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
+                          />
+                        </label>
+                        <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
+                          <AtSign className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
+                          <input
+                            type="text"
+                            required
+                            value={handle}
+                            onChange={(e) => setHandle(e.target.value)}
+                            placeholder="handle"
+                            className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
+                      <Mail className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Email address"
+                        autoComplete="email"
+                        className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
+                      />
                     </label>
 
-                    {/* Password strength bars on Sign Up */}
-                    {mode === 'signup' && password.length > 0 && (
-                      <div className="flex items-center gap-1.5 px-1">
-                        {[1, 2, 3].map((level) => (
-                          <span
-                            key={level}
-                            className={`h-1 flex-1 rounded-full transition-colors ${
-                              passwordScore >= level
-                                ? passwordScore === 1
-                                  ? 'bg-red-400'
-                                  : passwordScore === 2
-                                    ? 'bg-[#FF9B4A]'
-                                    : 'bg-emerald-400'
-                                : 'bg-white/10'
-                            }`}
+                    {mode !== 'reset' && (
+                      <div className="space-y-2">
+                        <label className="group flex h-[44px] items-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#16161B] px-3.5 transition-all focus-within:border-[#FF7A1A]/75 focus-within:shadow-[0_0_0_3px_rgba(255,107,26,0.14)]">
+                          <Lock className="h-4 w-4 shrink-0 text-[#8E8E98] group-focus-within:text-[#FF9B4A]" />
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={6}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Password (min. 6 characters)"
+                            autoComplete={
+                              mode === 'signin' ? 'current-password' : 'new-password'
+                            }
+                            className="w-full bg-transparent text-[13.5px] text-white placeholder-[#7A7A86] outline-none"
                           />
-                        ))}
-                        <span className="ml-1 text-[10.5px] text-[#A4A4AE]">
-                          {passwordScore <= 1
-                            ? 'Weak'
-                            : passwordScore === 2
-                              ? 'Good'
-                              : 'Strong'}
-                        </span>
-                      </div>
-                    )}
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((s) => !s)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="text-[#8E8E98] transition-colors hover:text-white"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
+                        </label>
 
-                    {/* Forgot password link on Sign In */}
-                    {mode === 'signin' && (
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => switchMode('reset')}
-                          className="text-[11.5px] font-medium text-[#FF9B4A] transition-colors hover:text-[#FFC091]"
-                        >
-                          Forgot password?
-                        </button>
+                        {mode === 'signup' && password.length > 0 && (
+                          <div className="flex items-center gap-1.5 px-1">
+                            {[1, 2, 3].map((level) => (
+                              <span
+                                key={level}
+                                className={`h-1 flex-1 rounded-full transition-colors ${
+                                  passwordScore >= level
+                                    ? passwordScore === 1
+                                      ? 'bg-red-400'
+                                      : passwordScore === 2
+                                        ? 'bg-[#FF9B4A]'
+                                        : 'bg-emerald-400'
+                                    : 'bg-white/10'
+                                }`}
+                              />
+                            ))}
+                            <span className="ml-1 text-[10.5px] text-[#A4A4AE]">
+                              {passwordScore <= 1
+                                ? 'Weak'
+                                : passwordScore === 2
+                                  ? 'Good'
+                                  : 'Strong'}
+                            </span>
+                          </div>
+                        )}
+
+                        {mode === 'signin' && (
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => switchMode('reset')}
+                              className="text-[11.5px] font-medium text-[#FF9B4A] transition-colors hover:text-[#FFC091]"
+                            >
+                              Forgot password?
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </>
                 )}
 
                 {error && (
@@ -448,8 +604,10 @@ export function AuthModal() {
                       : mode === 'signin'
                         ? 'Sign In'
                         : mode === 'signup'
-                          ? 'Create Account'
-                          : 'Send Reset Link'}
+                          ? 'Send Verification Code'
+                          : mode === 'verify'
+                            ? 'Verify & Continue'
+                            : 'Send Reset Link'}
                   </span>
                 </button>
               </form>
