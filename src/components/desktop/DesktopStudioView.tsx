@@ -76,6 +76,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
   };
 
   const handleDelete = async (id: string, mediaUrl: string) => {
+    if (!window.confirm('Delete this video? This cannot be undone.')) return;
     try {
       await deletePost(id, mediaUrl);
       handleAction('Video deleted from For You and Studio.');
@@ -238,6 +239,11 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
 
         {activeTab === 'content' && (
           <div className="space-y-6">
+            {notice && (
+              <div className="rounded-xl border border-[#FF7A1A]/40 bg-[#FF7A1A]/12 px-4 py-2.5 text-center text-[13px] font-medium text-[#FFC091]">
+                {notice}
+              </div>
+            )}
             <section className="space-y-3">
               <SectionHeader title="Published & Scheduled" />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -256,11 +262,23 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                         {item.duration}
                       </span>
                     </div>
-                    <div className="p-4">
-                      <p className="truncate text-[14.5px] font-semibold text-white">
-                        {item.title}
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-[#A4A4AE]">{item.metaText}</p>
+                    <div className="flex items-center justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate text-[14.5px] font-semibold text-white">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-[12px] text-[#A4A4AE]">{item.metaText}</p>
+                      </div>
+                      {item.canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(item.id, item.thumbnailUrl)}
+                          aria-label={`Delete ${item.title}`}
+                          className="rounded-lg p-1.5 text-[#A4A4AE] transition-colors hover:bg-red-500/15 hover:text-red-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -268,7 +286,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
             </section>
 
             <section className="space-y-3">
-              <SectionHeader title={`Drafts (${STUDIO_DRAFTS.length})`} />
+              <SectionHeader title={`Drafts (${draftItems.length})`} />
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {draftItems.map((draft) => (
                   <div

@@ -10,9 +10,11 @@ import {
   Play,
   Plus,
   Star,
+  Trash2,
 } from 'lucide-react';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
+import { isVideoUrl } from '../ui/MediaThumb';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 interface DesktopDiscoverViewProps {
@@ -144,6 +146,7 @@ export function DesktopDiscoverView({
     toggleInteraction,
     openComments,
     recordShare,
+    deletePost,
   } = usePlazzaData();
 
   const [shareToast, setShareToast] = useState(false);
@@ -251,6 +254,7 @@ export function DesktopDiscoverView({
       if (id !== activePostId) {
         if (!video.paused) video.pause();
         video.muted = true;
+        video.currentTime = 0;
       }
     });
 
@@ -299,7 +303,7 @@ export function DesktopDiscoverView({
 
   // Only run fallback progress timer for static image cards (videos drive progress via onTimeUpdate)
   const activeMediaUrl = posts[activeIndex]?.mediaUrl ?? '';
-  const isActiveVideo = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(activeMediaUrl);
+  const isActiveVideo = isVideoUrl(activeMediaUrl);
   useEffect(() => {
     if (!isPlaying || isActiveVideo) return;
     const timer = window.setInterval(() => {
@@ -314,7 +318,8 @@ export function DesktopDiscoverView({
     if (!el) return;
     el.scrollTo({ top: clamped * el.clientHeight, behavior: 'smooth' });
     setActiveIndex(clamped);
-    setProgress(24);
+    setIsPlaying(true);
+    setProgress(0);
   };
 
   const handleScroll = () => {
@@ -323,7 +328,20 @@ export function DesktopDiscoverView({
     const idx = Math.round(el.scrollTop / el.clientHeight);
     if (idx !== activeIndex && idx >= 0 && idx < posts.length) {
       setActiveIndex(idx);
-      setProgress(24);
+      setIsPlaying(true);
+      setProgress(0);
+    }
+  };
+
+  const handleDeletePost = async (post: DesktopFeedPost) => {
+    if (!window.confirm('Delete this video? This cannot be undone.')) return;
+    try {
+      await deletePost(post.id, post.mediaUrl);
+      setActiveIndex((prev) => Math.max(0, Math.min(prev, posts.length - 2)));
+      setIsPlaying(true);
+      setProgress(0);
+    } catch {
+      // ignore
     }
   };
 
@@ -374,6 +392,11 @@ export function DesktopDiscoverView({
           const isLiked = hasInteraction('post', post.id, 'like');
           const isBookmarked = hasInteraction('post', post.id, 'bookmark');
           const isFollowed = hasInteraction('artist', post.artistId, 'follow');
+          const isOwnPost = Boolean(
+            user &&
+              (post.artistId === user.id ||
+                dbPosts.find((p) => p.id === post.id)?.owner_user_id === user.id),
+          );
           const barWidth = isCurrent ? progress : 24;
 
           return (
@@ -396,7 +419,7 @@ export function DesktopDiscoverView({
                   aria-label={isPlaying ? 'Pause performance' : 'Play performance'}
                   className="relative h-full aspect-[9/16] max-w-[440px] cursor-pointer overflow-hidden rounded-[22px] border border-white/[0.14] bg-[#0B0B0D] shadow-[0_28px_90px_rgba(0,0,0,0.85),0_0_55px_rgba(255,107,26,0.14)] outline-none"
                 >
-                  {/\.(mp4|webm|mov)(\?.*)?$/i.test(post.mediaUrl) ? (
+                  {isVideoUrl(post.mediaUrl) ? (
                     <>
                       <video
                         src={post.mediaUrl}
@@ -607,6 +630,17 @@ export function DesktopDiscoverView({
                       {post.shares}
                     </span>
                   </button>
+
+                  {isOwnPost && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeletePost(post)}
+                      aria-label="Delete video"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-red-400/35 bg-black/50 text-red-400 backdrop-blur-sm transition-all hover:bg-red-500/20 active:scale-90"
+                    >
+                      <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                    </button>
+                  )}
 
                   <button
                     type="button"

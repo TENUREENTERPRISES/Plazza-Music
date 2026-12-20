@@ -429,9 +429,10 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       if (mediaUrl && mediaUrl.includes('/plazza-videos/')) {
         const storagePath = mediaUrl.split('/plazza-videos/')[1]?.split('?')[0];
         if (storagePath) {
-          await supabase.storage.from('plazza-videos').remove([storagePath]);
+          await supabase.storage.from('plazza-videos').remove([decodeURIComponent(storagePath)]);
         }
       }
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
       await refreshCatalog();
     },
     [session, refreshCatalog],

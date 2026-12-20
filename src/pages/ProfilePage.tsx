@@ -6,6 +6,7 @@ import {
   Play,
   Settings,
   Share,
+  Trash2,
 } from 'lucide-react';
 import {
   PROFILE_CONTENT_GRID,
@@ -42,6 +43,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
     viewingArtistId,
     setSelectedPostId,
     openEditProfile,
+    deletePost,
     hasInteraction,
     toggleInteraction,
     getInteractionCount,
@@ -302,6 +304,29 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                     style={{ objectPosition: video.objectPosition ?? 'center' }}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
+                  {isSignedIn && !isViewingOther && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Delete ${video.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!window.confirm('Delete this video? This cannot be undone.')) return;
+                        void deletePost(video.id, video.thumbnailUrl);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          if (!window.confirm('Delete this video? This cannot be undone.')) return;
+                          void deletePost(video.id, video.thumbnailUrl);
+                        }
+                      }}
+                      className="absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white/90 backdrop-blur-sm transition-colors hover:bg-red-500/80 hover:text-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </span>
+                  )}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 bottom-0 h-14"

@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   Music,
   Radio,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { STUDIO_CONTENT_ITEMS, STUDIO_DRAFTS } from '../data/mockData';
@@ -14,6 +15,7 @@ import type { StudioTabId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SegmentedTabs } from '../components/ui/SegmentedTabs';
 import { SectionHeader } from '../components/ui/SectionHeader';
+import { MediaThumb } from '../components/ui/MediaThumb';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface StudioPageProps {
@@ -27,13 +29,71 @@ const STUDIO_TABS = [
 ];
 
 export function StudioPage({ onNavigate }: StudioPageProps) {
-  const { openUploadVideo } = usePlazzaData();
+  const {
+    user,
+    posts: dbPosts,
+    openUploadVideo,
+    deletePost,
+    updatePostStatus,
+  } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<StudioTabId>('create');
   const [showDraftsNotice, setShowDraftsNotice] = useState<string | null>(null);
+
+  const liveStudioItems = dbPosts
+    .filter((p) => p.show_in_studio && p.status !== 'draft')
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      duration: p.duration,
+      thumbnailUrl: p.media_url,
+      metaText: p.meta_text,
+      status: p.status,
+      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
+    }));
+
+  const liveDrafts = dbPosts
+    .filter((p) => p.status === 'draft' || p.status === 'private')
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      duration: p.duration,
+      thumbnailUrl: p.media_url,
+      metaText: p.meta_text,
+      status: p.status,
+      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
+    }));
+
+  const studioItems =
+    liveStudioItems.length > 0
+      ? liveStudioItems
+      : STUDIO_CONTENT_ITEMS.map((i) => ({ ...i, canDelete: false }));
+  const draftItems =
+    liveDrafts.length > 0
+      ? liveDrafts
+      : STUDIO_DRAFTS.map((i) => ({ ...i, canDelete: false }));
 
   const handleQuickAction = (label: string) => {
     setShowDraftsNotice(label);
     window.setTimeout(() => setShowDraftsNotice(null), 2000);
+  };
+
+  const handleDelete = async (id: string, mediaUrl: string) => {
+    if (!window.confirm('Delete this video? This cannot be undone.')) return;
+    try {
+      await deletePost(id, mediaUrl);
+      handleQuickAction('Video deleted.');
+    } catch {
+      handleQuickAction('Could not delete video.');
+    }
+  };
+
+  const handlePublish = async (id: string) => {
+    try {
+      await updatePostStatus(id, 'published');
+      handleQuickAction('Published live to Discover!');
+    } catch {
+      handleQuickAction('Could not publish draft.');
+    }
   };
 
   return (
@@ -125,7 +185,7 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
               >
                 <FileText className="h-[22px] w-[22px] text-[#F4F4F6]" strokeWidth={1.7} />
                 <span className="text-[13px] font-medium text-[#F4F4F6]">
-                  Drafts ({STUDIO_DRAFTS.length})
+                  Drafts ({draftItems.length})
                 </span>
               </button>
             </div>
@@ -145,13 +205,13 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
               />
 
               <div className="space-y-3">
-                {STUDIO_CONTENT_ITEMS.map((item) => (
+                {studioItems.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-center gap-3"
                   >
                     <div className="relative h-[54px] w-[86px] shrink-0 overflow-hidden rounded-lg border border-white/[0.08] bg-[#131317]">
-                      <img
+                      <MediaThumb
                         src={item.thumbnailUrl}
                         alt={item.title}
                         className="h-full w-full object-cover"
@@ -173,13 +233,24 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      aria-label={`Options for ${item.title}`}
-                      className="shrink-0 p-1 text-[#C8C8D0] transition-colors hover:text-white"
-                    >
-                      <MoreHorizontal className="h-[18px] w-[18px]" />
-                    </button>
+                    {item.canDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(item.id, item.thumbnailUrl)}
+                        aria-label={`Delete ${item.title}`}
+                        className="shrink-0 rounded-lg p-1.5 text-[#A4A4AE] transition-colors hover:bg-red-500/15 hover:text-red-400"
+                      >
+                        <Trash2 className="h-[17px] w-[17px]" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Options for ${item.title}`}
+                        className="shrink-0 p-1 text-[#C8C8D0] transition-colors hover:text-white"
+                      >
+                        <MoreHorizontal className="h-[18px] w-[18px]" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -189,15 +260,20 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
 
         {activeTab === 'content' && (
           <div className="space-y-4">
+            {showDraftsNotice && (
+              <div className="rounded-xl border border-[#FF7A1A]/40 bg-[#FF7A1A]/12 px-3 py-2 text-center text-[12px] font-medium text-[#FFC091]">
+                {showDraftsNotice}
+              </div>
+            )}
             <SectionHeader title="Published & Scheduled" />
             <div className="space-y-3">
-              {STUDIO_CONTENT_ITEMS.map((item) => (
+              {studioItems.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
                 >
-                  <div className="relative h-[54px] w-[84px] shrink-0 overflow-hidden rounded-lg">
-                    <img
+                  <div className="relative h-[54px] w-[84px] shrink-0 overflow-hidden rounded-lg bg-black">
+                    <MediaThumb
                       src={item.thumbnailUrl}
                       alt={item.title}
                       className="h-full w-full object-cover"
@@ -214,19 +290,29 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
                       {item.metaText}
                     </p>
                   </div>
+                  {item.canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(item.id, item.thumbnailUrl)}
+                      aria-label={`Delete ${item.title}`}
+                      className="shrink-0 rounded-lg p-1.5 text-[#A4A4AE] transition-colors hover:bg-red-500/15 hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
 
-            <SectionHeader title={`Drafts (${STUDIO_DRAFTS.length})`} />
+            <SectionHeader title={`Drafts (${draftItems.length})`} />
             <div className="space-y-3">
-              {STUDIO_DRAFTS.map((draft) => (
+              {draftItems.map((draft) => (
                 <div
                   key={draft.id}
                   className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
                 >
-                  <div className="relative h-[54px] w-[84px] shrink-0 overflow-hidden rounded-lg">
-                    <img
+                  <div className="relative h-[54px] w-[84px] shrink-0 overflow-hidden rounded-lg bg-black">
+                    <MediaThumb
                       src={draft.thumbnailUrl}
                       alt={draft.title}
                       className="h-full w-full object-cover"
@@ -243,6 +329,25 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
                       {draft.metaText}
                     </p>
                   </div>
+                  {draft.canDelete && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handlePublish(draft.id)}
+                        className="rounded-full bg-[#FF7A1A]/20 px-2.5 py-1 text-[11px] font-semibold text-[#FFB076]"
+                      >
+                        Post
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(draft.id, draft.thumbnailUrl)}
+                        aria-label={`Delete ${draft.title}`}
+                        className="rounded-lg p-1.5 text-[#A4A4AE] hover:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

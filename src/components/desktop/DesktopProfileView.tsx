@@ -8,6 +8,7 @@ import {
   Play,
   Settings,
   Share,
+  Trash2,
 } from 'lucide-react';
 import {
   PROFILE_CONTENT_GRID,
@@ -105,6 +106,7 @@ export function DesktopProfileView({
     viewingArtistId,
     openEditProfile,
     openUploadVideo,
+    deletePost,
     hasInteraction,
     toggleInteraction,
     getInteractionCount,
@@ -398,6 +400,29 @@ export function DesktopProfileView({
                     style={{ objectPosition: video.objectPosition ?? 'center' }}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
+                  {isSignedIn && !isViewingOther && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Delete ${video.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!window.confirm('Delete this video? This cannot be undone.')) return;
+                        void deletePost(video.id, video.thumbnailUrl);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          if (!window.confirm('Delete this video? This cannot be undone.')) return;
+                          void deletePost(video.id, video.thumbnailUrl);
+                        }
+                      }}
+                      className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white/90 backdrop-blur-sm transition-colors hover:bg-red-500/80 hover:text-white"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </span>
+                  )}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0"

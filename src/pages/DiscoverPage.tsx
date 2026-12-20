@@ -9,6 +9,7 @@ import {
   Search,
   Send,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import type { TabId } from '../types/plazza';
 import { PlazzaLogo } from '../components/ui/PlazzaLogo';
@@ -55,6 +56,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     toggleInteraction,
     openComments,
     recordShare,
+    deletePost,
     refreshCatalog,
   } = usePlazzaData();
 
@@ -116,6 +118,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       if (id !== activeItemId) {
         if (!video.paused) video.pause();
         video.muted = true;
+        video.currentTime = 0;
       }
     });
     if (!activeItemId) return;
@@ -180,6 +183,18 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     const idx = Math.round(el.scrollTop / el.clientHeight);
     if (idx !== activeIndex && idx >= 0 && idx < displayedItems.length) {
       setActiveIndex(idx);
+      setIsPlaying(true);
+    }
+  };
+
+  const handleDeletePost = async (item: MobileFeedItem) => {
+    if (!window.confirm('Delete this video? This cannot be undone.')) return;
+    try {
+      await deletePost(item.id, item.mediaUrl);
+      setActiveIndex((prev) => Math.max(0, Math.min(prev, displayedItems.length - 2)));
+      setIsPlaying(true);
+    } catch {
+      // ignore
     }
   };
 
@@ -206,6 +221,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               onClick={() => {
                 setFeedMode('discover');
                 setActiveIndex(0);
+                setIsPlaying(true);
                 scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                 void refreshCatalog();
               }}
@@ -222,6 +238,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               onClick={() => {
                 setFeedMode('following');
                 setActiveIndex(0);
+                setIsPlaying(true);
                 scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
               }}
               className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-all ${
@@ -287,7 +304,11 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
             const isCurrent = idx === activeIndex;
             const isLiked = hasInteraction('post', item.id, 'like');
             const isFollowed = hasInteraction('artist', item.artistId, 'follow');
-            const isOwnPost = Boolean(user && item.artistId === user.id);
+            const isOwnPost = Boolean(
+              user &&
+                (item.artistId === user.id ||
+                  dbPosts.find((p) => p.id === item.id)?.owner_user_id === user.id),
+            );
             const hasVideo = isVideoUrl(item.mediaUrl);
 
             return (
@@ -398,6 +419,17 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                       {item.shares}
                     </span>
                   </button>
+
+                  {isOwnPost && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeletePost(item)}
+                      aria-label="Delete video"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-red-400/40 bg-black/55 text-red-400 backdrop-blur-sm transition-transform active:scale-90"
+                    >
+                      <Trash2 className="h-[17px] w-[17px]" strokeWidth={2} />
+                    </button>
+                  )}
 
                   <button
                     type="button"
