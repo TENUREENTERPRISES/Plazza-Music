@@ -117,7 +117,7 @@ export function DesktopSidebar({
             src="/images/plazza-text.jpg"
             alt="PLAZZA MUSIC"
             draggable={false}
-            className="h-[33px] w-auto select-none object-contain mix-blend-screen"
+            className="h-[33px] w-auto select-none object-contain mix-blend-screen [filter:brightness(0.88)_contrast(2.1)_saturate(1.2)]"
           />
         </button>
 
