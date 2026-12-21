@@ -1,48 +1,80 @@
-name: Cloudflare R2 OTA Update
+name: Manual OTA Update (Cloudflare R2)
 
+# MANUAL ONLY — pushing to GitHub NEVER publishes an OTA update to users.
+# Only runs when manually triggered (or when you instruct Antigravity:
+# "Publish the latest PLAZZA MUSIC update.").
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - 'ios/**'
-      - 'ota-worker/**'
-      - 'capacitor.config.ts'
-      - '.github/workflows/ios-ipa.yml'
-      - '**.md'
   workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to perform'
+        required: true
+        type: choice
+        default: publish
+        options:
+          - publish
+          - rollback
+      channel:
+        description: 'Target release channel'
+        required: true
+        type: choice
+        default: production
+        options:
+          - production
+          - development
+      min_native_version:
+        description: 'Minimum compatible iOS native version (for publish)'
+        required: false
+        type: string
+        default: '1.0.0'
+      rollback_version:
+        description: 'Optional specific version to roll back to (blank = previous version)'
+        required: false
+        type: string
+        default: ''
 
 jobs:
-  publish-ota:
-    name: Build & Publish Self-Hosted OTA Bundle to R2
+  ota:
+    name: Manual OTA (${{ inputs.action }} → ${{ inputs.channel }})
     runs-on: ubuntu-latest
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
       VITE_OTA_API_URL: ${{ vars.VITE_OTA_API_URL || 'https://plazza-ota.appfinder2026.workers.dev' }}
+      VITE_OTA_CHANNEL: ${{ inputs.channel }}
       OTA_PUBLISH_TOKEN: ${{ secrets.OTA_PUBLISH_TOKEN }}
-      OTA_CHANNEL: ${{ vars.OTA_CHANNEL || 'production' }}
-      MIN_NATIVE_VERSION: ${{ vars.MIN_NATIVE_VERSION || '1.0.0' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify OTA publish secret
+        run: |
+          if [ -z "$OTA_PUBLISH_TOKEN" ]; then
+            echo "::error::Missing OTA_PUBLISH_TOKEN secret. Add it under GitHub repo Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
       - name: Setup Node.js
+        if: inputs.action == 'publish'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        if: inputs.action == 'publish'
         run: npm ci
 
-      - name: Type-check & build web bundle
+      - name: Type-check & build production bundle
+        if: inputs.action == 'publish'
         run: |
           npm run typecheck
           npm run build
+          test -s dist/index.html
 
-      - name: Package versioned OTA zip & compute SHA-256 checksum
+      - name: Package zip, compute SHA-256 & publish to Cloudflare R2
+        if: inputs.action == 'publish'
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
           BASE_VERSION="$(node -p "require('./package.json').version")"
@@ -52,28 +84,15 @@ jobs:
           (cd dist && zip -r "$BUNDLE_FILE" .)
           SHA256="$(sha256sum "$BUNDLE_FILE" | awk '{print $1}')"
 
-          echo "BUNDLE_VERSION=$BUNDLE_VERSION" >> "$GITHUB_ENV"
-          echo "BUNDLE_FILE=$BUNDLE_FILE" >> "$GITHUB_ENV"
-          echo "BUNDLE_SHA256=$SHA256" >> "$GITHUB_ENV"
-          echo "Packaged $BUNDLE_VERSION (sha256: $SHA256)"
-
-      - name: Verify OTA publish secret
-        run: |
-          if [ -z "$OTA_PUBLISH_TOKEN" ]; then
-            echo "::error::Missing OTA_PUBLISH_TOKEN secret. Add it under GitHub repo Settings → Secrets and variables → Actions."
-            exit 1
-          fi
-
-      - name: Upload bundle to Cloudflare Workers + R2 OTA API
-        run: |
+          echo "Publishing ${BUNDLE_VERSION} to channel '${{ inputs.channel }}' (sha256: ${SHA256})"
           HTTP_STATUS=$(curl -sS -o "$RUNNER_TEMP/publish_resp.json" -w "%{http_code}" \
             -X PUT "${VITE_OTA_API_URL%/}/admin/publish" \
             -H "Authorization: Bearer ${OTA_PUBLISH_TOKEN}" \
             -H "Content-Type: application/zip" \
             -H "X-Bundle-Version: ${BUNDLE_VERSION}" \
-            -H "X-Bundle-Sha256: ${BUNDLE_SHA256}" \
-            -H "X-Channel: ${OTA_CHANNEL}" \
-            -H "X-Min-Native-Version: ${MIN_NATIVE_VERSION}" \
+            -H "X-Bundle-Sha256: ${SHA256}" \
+            -H "X-Channel: ${{ inputs.channel }}" \
+            -H "X-Min-Native-Version: ${{ inputs.min_native_version || '1.0.0' }}" \
             -H "X-Commit-Sha: ${GITHUB_SHA}" \
             --data-binary "@${BUNDLE_FILE}")
 
@@ -81,5 +100,27 @@ jobs:
           echo ""
           if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
             echo "::error::OTA publish failed with HTTP $HTTP_STATUS"
+            exit 1
+          fi
+
+      - name: Roll back channel on Cloudflare R2
+        if: inputs.action == 'rollback'
+        run: |
+          PAYLOAD=$(node -e '
+            const body = { channel: process.env.CH };
+            if (process.env.TV) body.targetVersion = process.env.TV;
+            console.log(JSON.stringify(body));
+          ' CH="${{ inputs.channel }}" TV="${{ inputs.rollback_version }}")
+
+          HTTP_STATUS=$(curl -sS -o "$RUNNER_TEMP/rollback_resp.json" -w "%{http_code}" \
+            -X POST "${VITE_OTA_API_URL%/}/admin/rollback" \
+            -H "Authorization: Bearer ${OTA_PUBLISH_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD")
+
+          cat "$RUNNER_TEMP/rollback_resp.json"
+          echo ""
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "::error::OTA rollback failed with HTTP $HTTP_STATUS"
             exit 1
           fi

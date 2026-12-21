@@ -9,7 +9,11 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "cap:sync": "npm run build && cap sync ios",
-    "cap:ios": "npm run cap:sync && cap open ios"
+    "cap:ios": "npm run cap:sync && cap open ios",
+    "ota:validate": "node scripts/ota-publish.mjs --dry-run",
+    "ota:publish:dev": "node scripts/ota-publish.mjs --channel development",
+    "ota:publish:prod": "node scripts/ota-publish.mjs --channel production",
+    "ota:rollback:prod": "node scripts/ota-publish.mjs --channel production --rollback"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
