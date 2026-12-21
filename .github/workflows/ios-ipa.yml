@@ -14,7 +14,7 @@ on:
 
 jobs:
   build-ipa:
-    name: Archive & Export Signed IPA (com.plazza.app)
+    name: Archive & Export Signed IPA (com.plazzamusic.app)
     runs-on: macos-latest
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -96,7 +96,7 @@ jobs:
             <string>${APPLE_TEAM_ID}</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>com.plazza.app</key>
+              <key>com.plazzamusic.app</key>
               <string>${PROFILE_UUID}</string>
             </dict>
             <key>destination</key>
@@ -114,7 +114,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/PLAZZA.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            PRODUCT_BUNDLE_IDENTIFIER="com.plazza.app" \
+            PRODUCT_BUNDLE_IDENTIFIER="com.plazzamusic.app" \
             CODE_SIGN_STYLE="Manual" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             CODE_SIGN_IDENTITY="Apple Distribution" \

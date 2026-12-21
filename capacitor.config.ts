@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.plazza.app',
+  appId: 'com.plazzamusic.app',
   appName: 'PLAZZA MUSIC',
   webDir: 'dist',
   ios: {

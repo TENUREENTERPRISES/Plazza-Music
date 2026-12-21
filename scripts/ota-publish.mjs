@@ -135,7 +135,7 @@ async function runPublish() {
 
   console.log(`[5/5] Verifying live /update endpoint for channel "${channel}"...`);
   const verifyRes = await fetch(
-    `${apiUrl}/update?appId=com.plazza.app&platform=ios&version=0.0.0&nativeVersion=${encodeURIComponent(minNativeVersion)}&channel=${encodeURIComponent(channel)}`,
+    `${apiUrl}/update?appId=com.plazzamusic.app&platform=ios&version=0.0.0&nativeVersion=${encodeURIComponent(minNativeVersion)}&channel=${encodeURIComponent(channel)}`,
     { cache: 'no-store' },
   );
   const verifyJson = await verifyRes.json();

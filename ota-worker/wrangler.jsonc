@@ -15,7 +15,7 @@
     }
   ],
   "vars": {
-    "ALLOWED_APP_ID": "com.plazza.app",
+    "ALLOWED_APP_ID": "com.plazzamusic.app",
     "DEFAULT_CHANNEL": "production"
   }
 }

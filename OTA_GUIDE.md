@@ -16,7 +16,7 @@ PLAZZA MUSIC uses a **100% self-hosted manual OTA update system** powered by **C
 | Environment | Purpose | Channel | Trigger |
 | --- | --- | --- | --- |
 | **Development** | Testing changes before releasing to users | `development` | `npm run ota:publish:dev` or GitHub Actions (`channel: development`) |
-| **Production** | Live iOS app users (`com.plazza.app`) | `production` | Tell Antigravity **"Publish the latest PLAZZA MUSIC update."** or GitHub Actions (`channel: production`) |
+| **Production** | Live iOS app users (`com.plazzamusic.app`) | `production` | Tell Antigravity **"Publish the latest PLAZZA MUSIC update."** or GitHub Actions (`channel: production`) |
 | **Native iOS (.ipa)** | Native plugin, `ios/**`, or `capacitor.config.ts` changes | App Store / Transporter | `.github/workflows/ios-ipa.yml` (ordinary web changes **never** build a new IPA) |
 
 ---

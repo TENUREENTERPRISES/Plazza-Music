@@ -6,7 +6,7 @@ const OTA_API_URL = (
   import.meta.env.VITE_OTA_API_URL || DEFAULT_OTA_API_URL
 ).replace(/\/+$/, '');
 const OTA_CHANNEL = import.meta.env.VITE_OTA_CHANNEL || 'production';
-const APP_ID = 'com.plazza.app';
+const APP_ID = 'com.plazzamusic.app';
 
 let initialized = false;
 let checking = false;
