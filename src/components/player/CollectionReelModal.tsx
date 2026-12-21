@@ -74,20 +74,26 @@ export function CollectionReelModal() {
     resetKey: feedOverride?.title ?? '',
   });
 
-  // Jump straight to the tapped video when opening the viewer
+  const didInitScrollRef = useRef(false);
+
+  // Jump straight to the tapped video ONCE when opening the viewer (never re-snap to 0)
   useEffect(() => {
-    if (!feedOverride || items.length === 0) return;
+    if (!feedOverride) {
+      didInitScrollRef.current = false;
+      return;
+    }
+    if (didInitScrollRef.current || items.length === 0) return;
+    didInitScrollRef.current = true;
     const targetIdx = selectedPostId
       ? Math.max(0, items.findIndex((p) => p.id === selectedPostId))
       : 0;
     setActiveIndex(targetIdx);
     setIsPlaying(true);
-    // Wait one tick for modal layout before snapping
     window.requestAnimationFrame(() => {
       scrollToIndex(targetIdx, 'auto');
     });
     if (selectedPostId) setSelectedPostId(null);
-  }, [feedOverride, selectedPostId, items.length, scrollToIndex, setSelectedPostId]);
+  }, [feedOverride, selectedPostId, items, scrollToIndex, setSelectedPostId]);
 
   useEffect(() => {
     return subscribeAudioUnlock(() => {
@@ -148,7 +154,7 @@ export function CollectionReelModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#060607]">
+    <div className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060607]">
       {/* Slim Header */}
       <header className="safe-pt pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between px-4 pb-3">
         <button
