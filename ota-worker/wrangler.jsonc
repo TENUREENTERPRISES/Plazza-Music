@@ -1,0 +1,21 @@
+{
+  "name": "plazza-ota",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-21",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "OTA_BUCKET",
+      "bucket_name": "plazza-ota-bundles"
+    }
+  ],
+  "vars": {
+    "ALLOWED_APP_ID": "com.plazza.app",
+    "DEFAULT_CHANNEL": "production"
+  }
+}

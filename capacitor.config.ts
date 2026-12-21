@@ -11,14 +11,14 @@ const config: CapacitorConfig = {
   },
   plugins: {
     CapacitorUpdater: {
-      // Automatically check, download in background, and apply OTA updates safely.
-      autoUpdate: true,
+      // Self-hosted mode: src/lib/capgoUpdater.ts talks directly to our own
+      // Cloudflare Workers + R2 OTA API (zero Capgo Cloud subscription required).
+      autoUpdate: false,
       // Wait up to 10s for app to call CapacitorUpdater.notifyAppReady();
-      // if it fails or crashes, automatically roll back to the previous working bundle.
+      // if a bad update fails or crashes on startup, automatically roll back
+      // to the previous working bundle.
       appReadyTimeout: 10000,
-      // Apply downloaded update on next background/launch so playback is never interrupted mid-video.
-      directUpdate: 'onLaunch',
-      // Reset to previous bundle automatically if a broken update fails to initialize.
+      // Keep reset enabled so broken bundles automatically recover.
       resetWhenUpdate: true,
     },
   },
