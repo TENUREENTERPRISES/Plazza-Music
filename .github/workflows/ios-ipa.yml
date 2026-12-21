@@ -15,7 +15,7 @@ on:
 jobs:
   build-ipa:
     name: Archive & Export Signed IPA (com.plazzamusic.app)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
