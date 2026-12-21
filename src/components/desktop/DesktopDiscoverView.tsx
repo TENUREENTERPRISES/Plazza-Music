@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import {
   DesktopFeedCard,
   type DesktopFeedPost,
@@ -30,6 +31,9 @@ export function DesktopDiscoverView({
     hasInteraction,
     toggleInteraction,
     openComments,
+    openAddToPlaylist,
+    feedOverride,
+    clearFeedOverride,
     recordShare,
     deletePost,
   } = usePlazzaData();
@@ -93,11 +97,17 @@ export function DesktopDiscoverView({
   }, [dbPosts, dbArtists, userId]);
 
   const posts = useMemo<DesktopFeedPost[]>(() => {
+    if (feedOverride) {
+      const map = new Map(baseLivePosts.map((p) => [p.id, p]));
+      return feedOverride.postIds
+        .map((id) => map.get(id))
+        .filter((p): p is DesktopFeedPost => Boolean(p));
+    }
     if (feedMode === 'following') {
       return baseLivePosts.filter((p) => hasInteraction('artist', p.artistId, 'follow'));
     }
     return baseLivePosts;
-  }, [baseLivePosts, feedMode, hasInteraction]);
+  }, [baseLivePosts, feedMode, feedOverride, hasInteraction]);
 
   postsLengthRef.current = posts.length;
   activeIndexRef.current = activeIndex;
@@ -299,6 +309,13 @@ export function DesktopDiscoverView({
     [openComments],
   );
 
+  const handleAddToPlaylist = useCallback(
+    (postId: string) => {
+      openAddToPlaylist(postId);
+    },
+    [openAddToPlaylist],
+  );
+
   const handleShare = useCallback(
     (postId: string) => {
       void recordShare(postId);
@@ -356,6 +373,23 @@ export function DesktopDiscoverView({
 
   return (
     <div className="relative h-full w-full">
+      {feedOverride && (
+        <div className="pointer-events-none absolute left-6 top-5 z-20">
+          <button
+            type="button"
+            onClick={() => {
+              clearFeedOverride();
+              setActiveIndex(0);
+              setIsPlaying(true);
+              scrollToIndex(0, 'auto');
+            }}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#FF7A1A]/70 bg-[#141418]/90 px-4 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#1E1E24]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-[#FF9B4A]" />
+            {feedOverride.title}
+          </button>
+        </div>
+      )}
       {/* Native CSS scroll-snap vertical feed with IntersectionObserver detection */}
       <div ref={containerRef} className="plazza-feed-scroll h-full w-full">
         {posts.map((post, idx) => {
@@ -381,6 +415,7 @@ export function DesktopDiscoverView({
               onToggleBookmark={handleToggleBookmark}
               onToggleFollow={handleToggleFollow}
               onOpenComments={handleOpenComments}
+              onAddToPlaylist={handleAddToPlaylist}
               onShare={handleShare}
               onDelete={handleDeletePost}
               onOpenProfile={handleOpenProfile}

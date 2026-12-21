@@ -18,6 +18,8 @@ import { UploadVideoModal } from './components/studio/UploadVideoModal';
 import { GoLiveModal } from './components/studio/GoLiveModal';
 import { EditProfileModal } from './components/profile/EditProfileModal';
 import { CommentsModal } from './components/comments/CommentsModal';
+import { AddToPlaylistModal } from './components/playlists/AddToPlaylistModal';
+import { BackgroundPlaylistPlayer } from './components/player/BackgroundPlaylistPlayer';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -331,6 +333,8 @@ export function App() {
       <GoLiveModal onNavigate={handleMobileNavigate} />
       <EditProfileModal />
       <CommentsModal onOpenArtistProfile={handleOpenArtistProfile} />
+      <AddToPlaylistModal />
+      <BackgroundPlaylistPlayer />
     </>
   );
 }

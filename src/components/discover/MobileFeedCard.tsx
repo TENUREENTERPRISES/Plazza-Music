@@ -1,6 +1,7 @@
 import { memo, useCallback } from 'react';
 import {
   Heart,
+  ListPlus,
   MessageCircleMore,
   MoreHorizontal,
   Music2,
@@ -47,6 +48,7 @@ interface MobileFeedCardProps {
   onToggleLike: (postId: string) => void;
   onToggleFollow: (artistId: string) => void;
   onOpenComments: (postId: string) => void;
+  onAddToPlaylist: (postId: string) => void;
   onShare: (postId: string) => void;
   onDelete: (item: MobileFeedItem) => void;
   onOpenCreator: (artistId: string) => void;
@@ -68,6 +70,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
   onToggleLike,
   onToggleFollow,
   onOpenComments,
+  onAddToPlaylist,
   onShare,
   onDelete,
   onOpenCreator,
@@ -195,6 +198,18 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           <span className="text-[11.5px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
             {item.comments}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onAddToPlaylist(item.id)}
+          aria-label="Add to playlist"
+          className="flex flex-col items-center gap-1 transition-transform active:scale-90"
+        >
+          <ListPlus
+            className="h-[24px] w-[24px] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+            strokeWidth={1.9}
+          />
         </button>
 
         <button

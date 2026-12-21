@@ -105,6 +105,7 @@ export interface DbLiveEvent {
 
 export interface DbPlaylist {
   id: string;
+  owner_user_id?: string | null;
   title: string;
   curator: string;
   description: string;
@@ -115,6 +116,27 @@ export interface DbPlaylist {
   is_community: boolean;
   is_featured: boolean;
   sort_order: number;
+}
+
+export interface DbPlaylistItem {
+  id: string;
+  playlist_id: string;
+  post_id: string;
+  position: number;
+  added_at: string;
+}
+
+export interface FeedOverride {
+  title: string;
+  postIds: string[];
+}
+
+export interface AudioQueueState {
+  title: string;
+  postIds: string[];
+  currentIndex: number;
+  isPlaying: boolean;
+  shuffle: boolean;
 }
 
 interface PlazzaDataContextValue {
@@ -128,6 +150,26 @@ interface PlazzaDataContextValue {
   releases: DbRelease[];
   liveEvents: DbLiveEvent[];
   playlists: DbPlaylist[];
+  playlistItems: DbPlaylistItem[];
+  playlistModalPostId: string | null;
+  openAddToPlaylist: (postId: string) => void;
+  closeAddToPlaylist: () => void;
+  createPlaylist: (title: string, description?: string, coverUrl?: string) => Promise<DbPlaylist>;
+  deletePlaylist: (playlistId: string) => Promise<void>;
+  addPostToPlaylist: (playlistId: string, postId: string) => Promise<void>;
+  removePostFromPlaylist: (playlistId: string, postId: string) => Promise<void>;
+  getPlaylistPostIds: (playlistId: string) => string[];
+  feedOverride: FeedOverride | null;
+  openFeedCollection: (title: string, postIds: string[], initialPostId?: string) => void;
+  clearFeedOverride: () => void;
+  audioQueue: AudioQueueState | null;
+  startAudioQueue: (title: string, postIds: string[], startIndex?: number) => void;
+  toggleAudioQueuePlay: () => void;
+  nextAudioTrack: () => void;
+  prevAudioTrack: () => void;
+  toggleAudioShuffle: () => void;
+  setAudioQueueIndex: (index: number) => void;
+  stopAudioQueue: () => void;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
   uploadModalOpen: boolean;
@@ -217,6 +259,9 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [goLiveModalOpen, setGoLiveModalOpen] = useState(false);
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
+  const [playlistModalPostId, setPlaylistModalPostId] = useState<string | null>(null);
+  const [feedOverride, setFeedOverride] = useState<FeedOverride | null>(null);
+  const [audioQueue, setAudioQueue] = useState<AudioQueueState | null>(null);
   const [viewingArtistId, setViewingArtistId] = useState<string | null>(null);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [hasMorePosts, setHasMorePosts] = useState(false);
@@ -241,23 +286,31 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [releases, setReleases] = useState<DbRelease[]>([]);
   const [liveEvents, setLiveEvents] = useState<DbLiveEvent[]>([]);
   const [playlists, setPlaylists] = useState<DbPlaylist[]>([]);
+  const [playlistItems, setPlaylistItems] = useState<DbPlaylistItem[]>([]);
   const [interactions, setInteractions] = useState<Set<string>>(() => new Set());
 
   const refreshCatalog = useCallback(async () => {
     try {
-      const [artistsRes, postsRes, releasesRes, liveRes, playlistsRes] =
-        await Promise.all([
-          supabase.from('artists').select('*').order('sort_order'),
-          supabase
-            .from('posts')
-            .select('*')
-            .order('sort_order', { ascending: true })
-            .order('created_at', { ascending: false })
-            .range(0, PAGE_SIZE - 1),
-          supabase.from('releases').select('*').order('sort_order'),
-          supabase.from('live_events').select('*').order('sort_order'),
-          supabase.from('playlists').select('*').order('sort_order'),
-        ]);
+      const [
+        artistsRes,
+        postsRes,
+        releasesRes,
+        liveRes,
+        playlistsRes,
+        playlistItemsRes,
+      ] = await Promise.all([
+        supabase.from('artists').select('*').order('sort_order'),
+        supabase
+          .from('posts')
+          .select('*')
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: false })
+          .range(0, PAGE_SIZE - 1),
+        supabase.from('releases').select('*').order('sort_order'),
+        supabase.from('live_events').select('*').order('sort_order'),
+        supabase.from('playlists').select('*').order('sort_order'),
+        supabase.from('playlist_items').select('*').order('position', { ascending: true }),
+      ]);
 
       if (
         !artistsRes.error &&
@@ -273,6 +326,9 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         setReleases((releasesRes.data as DbRelease[]) ?? []);
         setLiveEvents((liveRes.data as DbLiveEvent[]) ?? []);
         setPlaylists((playlistsRes.data as DbPlaylist[]) ?? []);
+        if (!playlistItemsRes.error && playlistItemsRes.data) {
+          setPlaylistItems(playlistItemsRes.data as DbPlaylistItem[]);
+        }
         setConnected(true);
       }
     } catch {
@@ -402,6 +458,20 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'live_events' },
+        () => {
+          void refreshCatalog();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'playlists' },
+        () => {
+          void refreshCatalog();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'playlist_items' },
         () => {
           void refreshCatalog();
         },
@@ -664,6 +734,216 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     setCommentsPostId(null);
   }, []);
 
+  const openAddToPlaylist = useCallback(
+    (postId: string) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+      setPlaylistModalPostId(postId);
+    },
+    [session],
+  );
+
+  const closeAddToPlaylist = useCallback(() => {
+    setPlaylistModalPostId(null);
+  }, []);
+
+  const createPlaylist = useCallback(
+    async (title: string, description = '', coverUrl?: string) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        throw new Error('Please sign in first.');
+      }
+      const cleanTitle = title.trim();
+      if (!cleanTitle) throw new Error('Playlist title is required.');
+      const artist = artists.find((a) => a.id === session.user.id);
+      const id = `pl-${Date.now()}`;
+      const newPlaylist: DbPlaylist = {
+        id,
+        owner_user_id: session.user.id,
+        title: cleanTitle,
+        curator: artist?.handle || `@${session.user.email?.split('@')[0] || 'artist'}`,
+        description: description.trim() || 'Created on PLAZZA Music',
+        mood: 'Playlist',
+        track_count: 0,
+        saves_label: '0',
+        cover_url: coverUrl || artist?.avatar_url || '/images/plazza-icon.png',
+        is_community: true,
+        is_featured: false,
+        sort_order: 10,
+      };
+      const { error } = await supabase.from('playlists').insert(newPlaylist);
+      if (error) throw error;
+      setPlaylists((prev) => [newPlaylist, ...prev]);
+      await refreshCatalog();
+      return newPlaylist;
+    },
+    [session, artists, refreshCatalog],
+  );
+
+  const deletePlaylist = useCallback(
+    async (playlistId: string) => {
+      if (!session?.user) return;
+      const { error } = await supabase
+        .from('playlists')
+        .delete()
+        .eq('id', playlistId)
+        .eq('owner_user_id', session.user.id);
+      if (error) throw error;
+      setPlaylists((prev) => prev.filter((p) => p.id !== playlistId));
+      setPlaylistItems((prev) => prev.filter((pi) => pi.playlist_id !== playlistId));
+      await refreshCatalog();
+    },
+    [session, refreshCatalog],
+  );
+
+  const addPostToPlaylist = useCallback(
+    async (playlistId: string, postId: string) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        return;
+      }
+      const existing = playlistItems.filter((pi) => pi.playlist_id === playlistId);
+      if (existing.some((pi) => pi.post_id === postId)) return;
+      const position = existing.length;
+      const { data, error } = await supabase
+        .from('playlist_items')
+        .insert({ playlist_id: playlistId, post_id: postId, position })
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) {
+        setPlaylistItems((prev) => [...prev, data as DbPlaylistItem]);
+      }
+      setPlaylists((prev) =>
+        prev.map((p) =>
+          p.id === playlistId ? { ...p, track_count: p.track_count + 1 } : p,
+        ),
+      );
+    },
+    [session, playlistItems],
+  );
+
+  const removePostFromPlaylist = useCallback(
+    async (playlistId: string, postId: string) => {
+      if (!session?.user) return;
+      const { error } = await supabase
+        .from('playlist_items')
+        .delete()
+        .eq('playlist_id', playlistId)
+        .eq('post_id', postId);
+      if (error) throw error;
+      setPlaylistItems((prev) =>
+        prev.filter((pi) => !(pi.playlist_id === playlistId && pi.post_id === postId)),
+      );
+      setPlaylists((prev) =>
+        prev.map((p) =>
+          p.id === playlistId
+            ? { ...p, track_count: Math.max(0, p.track_count - 1) }
+            : p,
+        ),
+      );
+    },
+    [session],
+  );
+
+  const getPlaylistPostIds = useCallback(
+    (playlistId: string) =>
+      playlistItems
+        .filter((pi) => pi.playlist_id === playlistId)
+        .sort((a, b) => a.position - b.position)
+        .map((pi) => pi.post_id),
+    [playlistItems],
+  );
+
+  const openFeedCollection = useCallback(
+    (title: string, postIds: string[], initialPostId?: string) => {
+      if (postIds.length === 0) return;
+      setFeedOverride({ title, postIds });
+      if (initialPostId) {
+        setSelectedPostId(initialPostId);
+      }
+    },
+    [],
+  );
+
+  const clearFeedOverride = useCallback(() => {
+    setFeedOverride(null);
+  }, []);
+
+  const startAudioQueue = useCallback(
+    (title: string, postIds: string[], startIndex = 0) => {
+      if (postIds.length === 0) return;
+      // Pause foreground feed videos so only background playlist audio plays
+      document.querySelectorAll('video').forEach((v) => {
+        v.pause();
+        v.muted = true;
+      });
+      setAudioQueue({
+        title,
+        postIds,
+        currentIndex: Math.max(0, Math.min(postIds.length - 1, startIndex)),
+        isPlaying: true,
+        shuffle: false,
+      });
+    },
+    [],
+  );
+
+  const toggleAudioQueuePlay = useCallback(() => {
+    setAudioQueue((prev) => (prev ? { ...prev, isPlaying: !prev.isPlaying } : null));
+  }, []);
+
+  const nextAudioTrack = useCallback(() => {
+    setAudioQueue((prev) => {
+      if (!prev || prev.postIds.length === 0) return prev;
+      if (prev.shuffle && prev.postIds.length > 1) {
+        let next = prev.currentIndex;
+        while (next === prev.currentIndex) {
+          next = Math.floor(Math.random() * prev.postIds.length);
+        }
+        return { ...prev, currentIndex: next, isPlaying: true };
+      }
+      return {
+        ...prev,
+        currentIndex: (prev.currentIndex + 1) % prev.postIds.length,
+        isPlaying: true,
+      };
+    });
+  }, []);
+
+  const prevAudioTrack = useCallback(() => {
+    setAudioQueue((prev) => {
+      if (!prev || prev.postIds.length === 0) return prev;
+      return {
+        ...prev,
+        currentIndex:
+          (prev.currentIndex - 1 + prev.postIds.length) % prev.postIds.length,
+        isPlaying: true,
+      };
+    });
+  }, []);
+
+  const toggleAudioShuffle = useCallback(() => {
+    setAudioQueue((prev) => (prev ? { ...prev, shuffle: !prev.shuffle } : null));
+  }, []);
+
+  const setAudioQueueIndex = useCallback((index: number) => {
+    setAudioQueue((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        currentIndex: Math.max(0, Math.min(prev.postIds.length - 1, index)),
+        isPlaying: true,
+      };
+    });
+  }, []);
+
+  const stopAudioQueue = useCallback(() => {
+    setAudioQueue(null);
+  }, []);
+
   const toggleInteraction = useCallback(
     async (
       entityType: InteractionEntityType,
@@ -776,6 +1056,26 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         releases,
         liveEvents,
         playlists,
+        playlistItems,
+        playlistModalPostId,
+        openAddToPlaylist,
+        closeAddToPlaylist,
+        createPlaylist,
+        deletePlaylist,
+        addPostToPlaylist,
+        removePostFromPlaylist,
+        getPlaylistPostIds,
+        feedOverride,
+        openFeedCollection,
+        clearFeedOverride,
+        audioQueue,
+        startAudioQueue,
+        toggleAudioQueuePlay,
+        nextAudioTrack,
+        prevAudioTrack,
+        toggleAudioShuffle,
+        setAudioQueueIndex,
+        stopAudioQueue,
         authModalOpen,
         setAuthModalOpen,
         uploadModalOpen,

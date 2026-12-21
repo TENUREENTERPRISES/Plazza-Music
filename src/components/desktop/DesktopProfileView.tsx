@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   BarChart2,
   Bookmark,
+  Headphones,
   Heart,
   Link2,
   ListMusic,
+  ListPlus,
   Play,
+  Plus,
   Settings,
   Share,
   Trash2,
@@ -49,11 +52,18 @@ export function DesktopProfileView({
     openEditProfile,
     openUploadVideo,
     deletePost,
+    openAddToPlaylist,
+    createPlaylist,
+    deletePlaylist,
+    getPlaylistPostIds,
+    openFeedCollection,
+    startAudioQueue,
     hasInteraction,
     toggleInteraction,
     getInteractionCount,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
+  const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -144,10 +154,25 @@ export function DesktopProfileView({
 
   const allPlaylists = dbPlaylists.map((p) => ({
     id: p.id,
+    ownerUserId: p.owner_user_id,
     title: p.title,
     trackCount: p.track_count,
     coverUrl: p.cover_url,
   }));
+
+  const likedPostIds = likedGridItems.map((v) => v.id);
+
+  const handleCreatePlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newPlaylistTitle.trim();
+    if (!clean) return;
+    try {
+      await createPlaylist(clean);
+      setNewPlaylistTitle('');
+    } catch {
+      // ignore
+    }
+  };
 
   const allSaved = dbReleases.map((r) => ({
     id: r.id,
@@ -413,8 +438,33 @@ export function DesktopProfileView({
         )}
 
         {activeTab === 'liked' && (
-          <section className="space-y-3">
-            <SectionHeader title={`${likedGridItems.length} Liked Videos`} />
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <SectionHeader title={`${likedGridItems.length} Liked Videos`} />
+              {likedGridItems.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openFeedCollection('Liked Videos', likedPostIds, likedPostIds[0]);
+                      onNavigate('discover');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#18181D] px-4 py-2 text-[12.5px] font-semibold text-white transition-colors hover:border-[#FF7A1A]/60"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-white" />
+                    Scroll Liked
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startAudioQueue('Liked Videos', likedPostIds, 0)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-4 py-2 text-[12.5px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)]"
+                  >
+                    <Headphones className="h-3.5 w-3.5" />
+                    Auto-Play Audio
+                  </button>
+                </div>
+              )}
+            </div>
             {likedGridItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-14 text-center">
                 <p className="font-display text-[17px] font-semibold text-white">
@@ -437,9 +487,10 @@ export function DesktopProfileView({
                 <button
                   key={video.id}
                   type="button"
-                  onClick={() =>
-                    onOpenPost ? onOpenPost(video.id) : onNavigate('discover')
-                  }
+                  onClick={() => {
+                    openFeedCollection('Liked Videos', likedPostIds, video.id);
+                    onNavigate('discover');
+                  }}
                   className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left transition-all hover:border-[#FF7A1A]/45"
                 >
                   <MediaThumb
@@ -448,9 +499,30 @@ export function DesktopProfileView({
                     style={{ objectPosition: video.objectPosition ?? 'center' }}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                  <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm">
-                    <Heart className="h-4 w-4 fill-[#FF7A1A] text-[#FF7A1A]" />
-                  </span>
+                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Add ${video.title} to playlist`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openAddToPlaylist(video.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          openAddToPlaylist(video.id);
+                        }
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white hover:bg-[#FF7A1A]"
+                    >
+                      <ListPlus className="h-4 w-4" />
+                    </span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm">
+                      <Heart className="h-4 w-4 fill-[#FF7A1A] text-[#FF7A1A]" />
+                    </span>
+                  </div>
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0"
@@ -478,42 +550,111 @@ export function DesktopProfileView({
         )}
 
         {activeTab === 'playlists' && (
-          <section className="space-y-3">
-            <SectionHeader title={`${allPlaylists.length} Playlists`} />
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <SectionHeader title={`${allPlaylists.length} Playlists`} />
+              {isSignedIn && (
+                <form onSubmit={(e) => void handleCreatePlaylist(e)} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newPlaylistTitle}
+                    onChange={(e) => setNewPlaylistTitle(e.target.value)}
+                    placeholder="New playlist name..."
+                    maxLength={50}
+                    className="w-[210px] rounded-full border border-white/[0.12] bg-[#141418] px-4 py-1.5 text-[13px] text-white placeholder-[#767680] outline-none focus:border-[#FF7A1A]/75"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newPlaylistTitle.trim()}
+                    className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-4 py-1.5 text-[12.5px] font-semibold text-white disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Playlist
+                  </button>
+                </form>
+              )}
+            </div>
             {allPlaylists.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-14 text-center text-[13px] text-[#A4A4AE]">
-                No playlists yet.
+                No playlists yet. Create one above or tap the playlist icon on any video.
               </div>
             ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-              {allPlaylists.map((playlist) => (
-                <button
-                  key={playlist.id}
-                  type="button"
-                  onClick={() => onNavigate('discover')}
-                  className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95 text-left transition-all hover:border-[#FF7A1A]/45"
-                >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden">
-                    <img
-                      src={playlist.coverUrl}
-                      alt={playlist.title}
-                      className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <span className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors group-hover:bg-[#FF7A1A]">
-                      <Play className="h-4 w-4 translate-x-[0.5px] fill-current" />
-                    </span>
+              {allPlaylists.map((playlist) => {
+                const postIds = getPlaylistPostIds(playlist.id);
+                const isOwner = Boolean(user && playlist.ownerUserId === user.id);
+                return (
+                  <div
+                    key={playlist.id}
+                    className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317]/95 text-left transition-all hover:border-[#FF7A1A]/45"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden">
+                      <img
+                        src={playlist.coverUrl}
+                        alt={playlist.title}
+                        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                      />
+                      {postIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => startAudioQueue(playlist.title, postIds, 0)}
+                          aria-label={`Auto-play ${playlist.title} audio`}
+                          className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.5)]"
+                        >
+                          <Headphones className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-start justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate text-[15px] font-semibold text-white">
+                          {playlist.title}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#A4A4AE]">
+                          <ListMusic className="h-3.5 w-3.5 text-[#FF7A1A]" />
+                          {postIds.length || playlist.trackCount} tracks
+                        </p>
+                        {postIds.length > 0 && (
+                          <div className="mt-3 flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startAudioQueue(playlist.title, postIds, 0)}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#FF7A1A]/20 px-3 py-1 text-[11.5px] font-semibold text-[#FFB076] hover:bg-[#FF7A1A]/30"
+                            >
+                              <Headphones className="h-3 w-3" />
+                              Play Audio
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                openFeedCollection(playlist.title, postIds, postIds[0]);
+                                onNavigate('discover');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#1B1B22] px-3 py-1 text-[11.5px] font-semibold text-white hover:border-white/30"
+                            >
+                              <Play className="h-3 w-3 fill-white" />
+                              Scroll
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!window.confirm(`Delete playlist "${playlist.title}"?`)) return;
+                            void deletePlaylist(playlist.id);
+                          }}
+                          aria-label={`Delete ${playlist.title}`}
+                          className="rounded-lg p-1.5 text-[#A4A4AE] hover:text-red-400"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="p-4">
-                    <p className="truncate text-[15px] font-semibold text-white">
-                      {playlist.title}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#A4A4AE]">
-                      <ListMusic className="h-3.5 w-3.5 text-[#FF7A1A]" />
-                      {playlist.trackCount} tracks
-                    </p>
-                  </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
             )}
           </section>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Search } from 'lucide-react';
+import { ArrowLeft, Bell, Search } from 'lucide-react';
 import type { TabId } from '../types/plazza';
 import { PlazzaLogo } from '../components/ui/PlazzaLogo';
 import {
@@ -32,6 +32,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     hasInteraction,
     toggleInteraction,
     openComments,
+    openAddToPlaylist,
+    feedOverride,
+    clearFeedOverride,
     recordShare,
     deletePost,
     refreshCatalog,
@@ -94,9 +97,15 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   }, [dbPosts, dbArtists, userId]);
 
   const displayedItems = useMemo(() => {
+    if (feedOverride) {
+      const map = new Map(baseItems.map((i) => [i.id, i]));
+      return feedOverride.postIds
+        .map((id) => map.get(id))
+        .filter((i): i is MobileFeedItem => Boolean(i));
+    }
     if (feedMode === 'discover') return baseItems;
     return baseItems.filter((item) => hasInteraction('artist', item.artistId, 'follow'));
-  }, [baseItems, feedMode, hasInteraction]);
+  }, [baseItems, feedMode, feedOverride, hasInteraction]);
 
   displayedLengthRef.current = displayedItems.length;
   const activeItemId = displayedItems[activeIndex]?.id ?? '';
@@ -252,6 +261,13 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     [openComments],
   );
 
+  const handleAddToPlaylist = useCallback(
+    (postId: string) => {
+      openAddToPlaylist(postId);
+    },
+    [openAddToPlaylist],
+  );
+
   const handleDeletePost = useCallback(
     (item: MobileFeedItem) => {
       if (!window.confirm('Delete this video? This cannot be undone.')) return;
@@ -292,42 +308,62 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       {/* Top Overlay Navigation Bar */}
       <header className="safe-pt pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pb-3">
         <div className="pointer-events-auto flex items-center gap-2.5">
-          <PlazzaLogo className="h-[26px] w-[26px]" />
-          <div className="flex items-center gap-1">
+          {feedOverride ? (
             <button
               type="button"
               onClick={() => {
-                setFeedMode('discover');
-                setActiveIndex(0);
-                setIsPlaying(true);
-                scrollToIndex(0, 'auto');
-                void refreshCatalog();
-              }}
-              className={`rounded-full px-3 py-1 text-[13px] font-semibold transition-all ${
-                feedMode === 'discover'
-                  ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'
-                  : 'text-[#D4D4DC] hover:text-white'
-              }`}
-            >
-              Discover
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFeedMode('following');
+                clearFeedOverride();
                 setActiveIndex(0);
                 setIsPlaying(true);
                 scrollToIndex(0, 'auto');
               }}
-              className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-all ${
-                feedMode === 'following'
-                  ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'
-                  : 'text-[#E5E5EA]/90 hover:text-white'
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#FF7A1A]/70 bg-black/75 px-3 py-1.5 text-[12.5px] font-semibold text-white"
             >
-              Following
+              <ArrowLeft className="h-3.5 w-3.5 text-[#FF9B4A]" />
+              {feedOverride.title}
             </button>
-          </div>
+          ) : (
+            <>
+              <PlazzaLogo className="h-[26px] w-[26px]" />
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFeedOverride();
+                    setFeedMode('discover');
+                    setActiveIndex(0);
+                    setIsPlaying(true);
+                    scrollToIndex(0, 'auto');
+                    void refreshCatalog();
+                  }}
+                  className={`rounded-full px-3 py-1 text-[13px] font-semibold transition-all ${
+                    feedMode === 'discover'
+                      ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                      : 'text-[#D4D4DC] hover:text-white'
+                  }`}
+                >
+                  Discover
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFeedOverride();
+                    setFeedMode('following');
+                    setActiveIndex(0);
+                    setIsPlaying(true);
+                    scrollToIndex(0, 'auto');
+                  }}
+                  className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-all ${
+                    feedMode === 'following'
+                      ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                      : 'text-[#E5E5EA]/90 hover:text-white'
+                  }`}
+                >
+                  Following
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="pointer-events-auto flex items-center gap-3.5">
@@ -396,6 +432,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 onToggleLike={handleToggleLike}
                 onToggleFollow={handleToggleFollow}
                 onOpenComments={handleOpenComments}
+                onAddToPlaylist={handleAddToPlaylist}
                 onShare={handleShare}
                 onDelete={handleDeletePost}
                 onOpenCreator={openCreator}

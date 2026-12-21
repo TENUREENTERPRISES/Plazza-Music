@@ -3,6 +3,7 @@ import {
   Bookmark,
   Forward,
   Heart,
+  ListPlus,
   MessageCircleMore,
   Music2,
   Play,
@@ -46,6 +47,7 @@ interface DesktopFeedCardProps {
   onToggleBookmark: (postId: string) => void;
   onToggleFollow: (artistId: string) => void;
   onOpenComments: (postId: string) => void;
+  onAddToPlaylist: (postId: string) => void;
   onShare: (postId: string) => void;
   onDelete: (post: DesktopFeedPost) => void;
   onOpenProfile: (artistId: string) => void;
@@ -68,6 +70,7 @@ export const DesktopFeedCard = memo(function DesktopFeedCard({
   onToggleBookmark,
   onToggleFollow,
   onOpenComments,
+  onAddToPlaylist,
   onShare,
   onDelete,
   onOpenProfile,
@@ -352,6 +355,18 @@ export const DesktopFeedCard = memo(function DesktopFeedCard({
             <span className="text-[11.5px] font-medium text-white">
               {post.bookmarks}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onAddToPlaylist(post.id)}
+            aria-label="Add to playlist"
+            className="flex flex-col items-center gap-1 transition-transform active:scale-90"
+          >
+            <ListPlus
+              className="h-[24px] w-[24px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]"
+              strokeWidth={1.8}
+            />
           </button>
 
           <button
