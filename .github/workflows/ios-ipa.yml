@@ -15,7 +15,7 @@ on:
 jobs:
   build-ipa:
     name: Archive & Export Signed IPA (com.plazzamusic.app)
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
@@ -40,6 +40,34 @@ jobs:
           if [ -n "$MISSING" ]; then
             echo "::error::Missing required Apple signing secrets:$MISSING"
             echo "Add them under GitHub repo Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Select and verify Xcode 26+ and iOS 26+ SDK
+        run: |
+          echo "Available Xcode installations:"
+          ls -d /Applications/Xcode*.app || true
+          SELECTED_XCODE=""
+          for app in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V -r); do
+            VER=$("$app/Contents/Developer/usr/bin/xcodebuild" -version 2>/dev/null | head -n 1 | awk '{print $2}')
+            MAJOR="${VER%%.*}"
+            echo "  Found $app (Xcode $VER)"
+            if [ -n "$MAJOR" ] && [ "$MAJOR" -ge 26 ] 2>/dev/null; then
+              SELECTED_XCODE="$app"
+              break
+            fi
+          done
+          if [ -z "$SELECTED_XCODE" ]; then
+            echo "::error::No Xcode 26+ installation found on runner."
+            exit 1
+          fi
+          sudo xcode-select -s "$SELECTED_XCODE/Contents/Developer"
+          xcodebuild -version
+          IOS_SDK_VERSION=$(xcrun --sdk iphoneos --show-sdk-version)
+          IOS_SDK_MAJOR="${IOS_SDK_VERSION%%.*}"
+          echo "Active iPhoneOS SDK version: $IOS_SDK_VERSION"
+          if [ -z "$IOS_SDK_MAJOR" ] || [ "$IOS_SDK_MAJOR" -lt 26 ] 2>/dev/null; then
+            echo "::error::iPhoneOS SDK $IOS_SDK_VERSION is below required 26.0."
             exit 1
           fi
 
@@ -134,6 +162,7 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/PLAZZA.xcarchive" \
+            MARKETING_VERSION="1.0" \
             CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}"
 
       - name: Export signed .ipa
@@ -142,6 +171,31 @@ jobs:
             -archivePath "$RUNNER_TEMP/PLAZZA.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Verify exported IPA metadata & SDK version
+        run: |
+          IPA_FILE=$(ls "$RUNNER_TEMP/export"/*.ipa | head -n 1)
+          VERIFY_DIR="$RUNNER_TEMP/ipa-verify"
+          rm -rf "$VERIFY_DIR" && mkdir -p "$VERIFY_DIR"
+          unzip -q "$IPA_FILE" -d "$VERIFY_DIR"
+          PLIST="$VERIFY_DIR/Payload/App.app/Info.plist"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$PLIST")
+          SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PLIST")
+          BUILD_NUM=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$PLIST")
+          DT_SDK_NAME=$(/usr/libexec/PlistBuddy -c "Print DTSDKName" "$PLIST")
+          DT_XCODE=$(/usr/libexec/PlistBuddy -c "Print DTXcode" "$PLIST")
+          echo "Bundle ID: $BUNDLE_ID"
+          echo "Version: $SHORT_VER ($BUILD_NUM)"
+          echo "DTSDKName: $DT_SDK_NAME"
+          echo "DTXcode: $DT_XCODE"
+          codesign --verify --deep --strict --verbose=2 "$VERIFY_DIR/Payload/App.app"
+          SDK_NUM=$(echo "$DT_SDK_NAME" | sed 's/^iphoneos//')
+          SDK_MAJOR="${SDK_NUM%%.*}"
+          if [ -z "$SDK_MAJOR" ] || [ "$SDK_MAJOR" -lt 26 ] 2>/dev/null; then
+            echo "::error::Exported IPA DTSDKName ($DT_SDK_NAME) is below required iOS 26.0 SDK."
+            exit 1
+          fi
+          rm -rf "$VERIFY_DIR"
 
       - name: Upload signed .ipa artifact
         uses: actions/upload-artifact@v4
