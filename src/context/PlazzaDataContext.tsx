@@ -139,6 +139,17 @@ export interface AudioQueueState {
   shuffle: boolean;
 }
 
+export interface DbNotification {
+  id: string;
+  recipient_user_id: string;
+  actor_user_id: string | null;
+  type: 'like' | 'comment' | 'follow' | 'live';
+  entity_id: string | null;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
 interface PlazzaDataContextValue {
   connected: boolean;
   loading: boolean;
@@ -170,6 +181,13 @@ interface PlazzaDataContextValue {
   toggleAudioShuffle: () => void;
   setAudioQueueIndex: (index: number) => void;
   stopAudioQueue: () => void;
+  notifications: DbNotification[];
+  unreadNotificationsCount: number;
+  notificationsModalOpen: boolean;
+  openNotifications: () => void;
+  closeNotifications: () => void;
+  markAllNotificationsRead: () => Promise<void>;
+  deleteNotification: (id: string) => Promise<void>;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
   uploadModalOpen: boolean;
@@ -260,6 +278,8 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [playlistModalPostId, setPlaylistModalPostId] = useState<string | null>(null);
+  const [notificationsModalOpen, setNotificationsModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState<DbNotification[]>([]);
   const [feedOverride, setFeedOverride] = useState<FeedOverride | null>(null);
   const [audioQueue, setAudioQueue] = useState<AudioQueueState | null>(null);
   const [viewingArtistId, setViewingArtistId] = useState<string | null>(null);
@@ -392,14 +412,22 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   );
 
   const loadInteractions = useCallback(async (userId: string) => {
-    const { data, error } = await supabase
-      .from('user_interactions')
-      .select('entity_type, entity_id, interaction_type')
-      .eq('user_id', userId);
+    const [intRes, notifRes] = await Promise.all([
+      supabase
+        .from('user_interactions')
+        .select('entity_type, entity_id, interaction_type')
+        .eq('user_id', userId),
+      supabase
+        .from('notifications')
+        .select('*')
+        .eq('recipient_user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(40),
+    ]);
 
-    if (!error && data) {
+    if (!intRes.error && intRes.data) {
       const next = new Set<string>();
-      for (const row of data) {
+      for (const row of intRes.data) {
         next.add(
           makeKey(
             row.entity_type as InteractionEntityType,
@@ -409,6 +437,10 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         );
       }
       setInteractions(next);
+    }
+
+    if (!notifRes.error && notifRes.data) {
+      setNotifications(notifRes.data as DbNotification[]);
     }
   }, []);
 
@@ -434,6 +466,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
           void loadInteractions(nextSession.user.id);
         } else {
           setInteractions(new Set());
+          setNotifications([]);
         }
       },
     );
@@ -474,6 +507,17 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         { event: '*', schema: 'public', table: 'playlist_items' },
         () => {
           void refreshCatalog();
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'notifications' },
+        () => {
+          void supabase.auth.getSession().then(({ data }) => {
+            if (data.session?.user) {
+              void loadInteractions(data.session.user.id);
+            }
+          });
         },
       )
       .subscribe();
@@ -944,6 +988,42 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     setAudioQueue(null);
   }, []);
 
+  const unreadNotificationsCount = notifications.filter((n) => !n.is_read).length;
+
+  const openNotifications = useCallback(() => {
+    setNotificationsModalOpen(true);
+    if (session?.user) {
+      void loadInteractions(session.user.id);
+    }
+  }, [session, loadInteractions]);
+
+  const closeNotifications = useCallback(() => {
+    setNotificationsModalOpen(false);
+  }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!session?.user) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('recipient_user_id', session.user.id)
+      .eq('is_read', false);
+  }, [session]);
+
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      if (!session?.user) return;
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+      await supabase
+        .from('notifications')
+        .delete()
+        .eq('id', id)
+        .eq('recipient_user_id', session.user.id);
+    },
+    [session],
+  );
+
   const toggleInteraction = useCallback(
     async (
       entityType: InteractionEntityType,
@@ -1076,6 +1156,13 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         toggleAudioShuffle,
         setAudioQueueIndex,
         stopAudioQueue,
+        notifications,
+        unreadNotificationsCount,
+        notificationsModalOpen,
+        openNotifications,
+        closeNotifications,
+        markAllNotificationsRead,
+        deleteNotification,
         authModalOpen,
         setAuthModalOpen,
         uploadModalOpen,

@@ -20,6 +20,7 @@ import { EditProfileModal } from './components/profile/EditProfileModal';
 import { CommentsModal } from './components/comments/CommentsModal';
 import { AddToPlaylistModal } from './components/playlists/AddToPlaylistModal';
 import { BackgroundPlaylistPlayer } from './components/player/BackgroundPlaylistPlayer';
+import { NotificationsModal } from './components/notifications/NotificationsModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -57,6 +58,8 @@ export function App() {
     user,
     currentArtist,
     setAuthModalOpen,
+    openNotifications,
+    unreadNotificationsCount,
     setViewingArtistId,
     setSelectedPostId,
     refreshCatalog,
@@ -260,11 +263,14 @@ export function App() {
 
           <button
             type="button"
+            onClick={openNotifications}
             aria-label="Notifications"
             className="relative p-1 text-white/95 transition-opacity hover:opacity-80 active:scale-95"
           >
             <Bell className="h-[22px] w-[22px]" strokeWidth={1.85} />
-            <span className="absolute right-[3px] top-[3px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute right-[3px] top-[3px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
+            )}
           </button>
 
           <button
@@ -334,6 +340,10 @@ export function App() {
       <EditProfileModal />
       <CommentsModal onOpenArtistProfile={handleOpenArtistProfile} />
       <AddToPlaylistModal />
+      <NotificationsModal
+        onOpenPost={handleOpenPost}
+        onOpenArtistProfile={handleOpenArtistProfile}
+      />
       <BackgroundPlaylistPlayer />
     </>
   );

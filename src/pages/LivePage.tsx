@@ -20,6 +20,8 @@ export function LivePage() {
     artists: dbArtists,
     hasInteraction,
     toggleInteraction,
+    openNotifications,
+    unreadNotificationsCount,
     endLiveEvent,
     deleteLiveEvent,
   } = usePlazzaData();
@@ -62,10 +64,14 @@ export function LivePage() {
         rightSlot={
           <button
             type="button"
+            onClick={openNotifications}
             aria-label="Notifications"
-            className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+            className="relative text-white/95 transition-opacity hover:opacity-80 active:scale-95"
           >
             <Bell className="h-[21px] w-[21px]" strokeWidth={1.8} />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute -right-[1px] -top-[1px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
+            )}
           </button>
         }
       />
