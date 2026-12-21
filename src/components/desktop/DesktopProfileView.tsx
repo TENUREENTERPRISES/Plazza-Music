@@ -447,7 +447,6 @@ export function DesktopProfileView({
                     type="button"
                     onClick={() => {
                       openFeedCollection('Liked Videos', likedPostIds, likedPostIds[0]);
-                      onNavigate('discover');
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#18181D] px-4 py-2 text-[12.5px] font-semibold text-white transition-colors hover:border-[#FF7A1A]/60"
                   >
@@ -489,7 +488,6 @@ export function DesktopProfileView({
                   type="button"
                   onClick={() => {
                     openFeedCollection('Liked Videos', likedPostIds, video.id);
-                    onNavigate('discover');
                   }}
                   className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#131317] text-left transition-all hover:border-[#FF7A1A]/45"
                 >
@@ -628,7 +626,6 @@ export function DesktopProfileView({
                               type="button"
                               onClick={() => {
                                 openFeedCollection(playlist.title, postIds, postIds[0]);
-                                onNavigate('discover');
                               }}
                               className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#1B1B22] px-3 py-1 text-[11.5px] font-semibold text-white hover:border-white/30"
                             >

@@ -482,7 +482,6 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                                 type="button"
                                 onClick={() => {
                                   openFeedCollection(playlist.title, postIds, postIds[0]);
-                                  onNavigate('discover');
                                 }}
                                 aria-label={`Scroll ${playlist.title}`}
                                 className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#1C1C22] text-white"
@@ -525,7 +524,6 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                   type="button"
                   onClick={() => {
                     openFeedCollection('Liked Videos', likedPostIds, likedPostIds[0]);
-                    onNavigate('discover');
                   }}
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-[#18181D] py-2 text-[12.5px] font-semibold text-white"
                 >
@@ -548,7 +546,6 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                     type="button"
                     onClick={() => {
                       openFeedCollection('Liked Videos', likedPostIds, video.id);
-                      onNavigate('discover');
                     }}
                     className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/[0.06] bg-[#131317] text-left"
                   >
