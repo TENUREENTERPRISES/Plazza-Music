@@ -35,8 +35,8 @@
   --text-primary: #f8f8fa;
   --text-secondary: #a4a4ae;
   --text-muted: #767680;
-  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Status */
   --live-red: #e5252a;
