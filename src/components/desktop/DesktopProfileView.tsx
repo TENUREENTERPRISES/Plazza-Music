@@ -10,12 +10,6 @@ import {
   Share,
   Trash2,
 } from 'lucide-react';
-import {
-  PROFILE_CONTENT_GRID,
-  PROFILE_DATA,
-  PROFILE_PLAYLISTS,
-  PROFILE_RELEASES,
-} from '../../data/mockData';
 import type { ProfileTabId, TabId } from '../../types/plazza';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
@@ -37,60 +31,6 @@ const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
   { id: 'liked', label: 'Liked Videos' },
 ];
 
-const EXTRA_PLAYLISTS = [
-  {
-    id: 'pl-3',
-    title: 'Midnight Drive Essentials',
-    trackCount: 32,
-    coverUrl: '/images/kairo-discover.jpg',
-  },
-  {
-    id: 'pl-4',
-    title: 'Acoustic Sunsets',
-    trackCount: 16,
-    coverUrl: '/images/skyline-silhouette.jpg',
-  },
-  {
-    id: 'pl-5',
-    title: 'Live in London Cuts',
-    trackCount: 12,
-    coverUrl: '/images/kairo-desktop-live.jpg',
-  },
-  {
-    id: 'pl-6',
-    title: 'Indie Spotlight',
-    trackCount: 28,
-    coverUrl: '/images/ella-portrait.jpg',
-  },
-];
-
-const EXTRA_SAVED = [
-  {
-    id: 'rel-4',
-    title: 'Falling Back',
-    type: 'Single · Noah Rivers',
-    year: '2026',
-    plays: '11.3M',
-    coverUrl: '/images/noah-featured.jpg',
-  },
-  {
-    id: 'rel-5',
-    title: 'Afterglow EP',
-    type: 'EP · Sienna',
-    year: '2026',
-    plays: '6.8M',
-    coverUrl: '/images/sienna-portrait.jpg',
-  },
-  {
-    id: 'rel-6',
-    title: 'Quiet Hours',
-    type: 'Single · Ella V',
-    year: '2025',
-    plays: '4.1M',
-    coverUrl: '/images/ella-portrait.jpg',
-  },
-];
-
 export function DesktopProfileView({
   initialTab = 'content',
   sectionMode = 'profile',
@@ -102,8 +42,10 @@ export function DesktopProfileView({
     currentArtist,
     artists: dbArtists,
     posts: dbPosts,
+    releases: dbReleases,
     playlists: dbPlaylists,
     viewingArtistId,
+    setAuthModalOpen,
     openEditProfile,
     openUploadVideo,
     deletePost,
@@ -143,11 +85,7 @@ export function DesktopProfileView({
         handle: viewedArtist!.handle,
         verified: viewedArtist!.verified,
         avatarUrl: viewedArtist!.avatar_url,
-        followers:
-          typeof viewedArtist!.followers_count === 'number' &&
-          (viewedArtist!.followers_count > 0 || !viewedArtist!.verified)
-            ? String(viewedArtist!.followers_count)
-            : viewedArtist!.followers_label,
+        followers: String(viewedArtist!.followers_count ?? 0),
         following: String(viewedArtist!.following_count),
         releases: String(myUploadedPosts.length),
         bioLine1: viewedArtist!.bio_line_1 || 'Creator on PLAZZA Music.',
@@ -160,7 +98,7 @@ export function DesktopProfileView({
           name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
           handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
           verified: currentArtist?.verified ?? false,
-          avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
+          avatarUrl: currentArtist?.avatar_url || '/images/plazza-icon.png',
           followers: String(currentArtist?.followers_count ?? 0),
           following: String(
             currentArtist?.following_count ?? getInteractionCount('artist', 'follow'),
@@ -170,18 +108,27 @@ export function DesktopProfileView({
           bioLine2: currentArtist?.bio_line_2 || '',
           linkLabel: currentArtist?.link_label || '',
         }
-      : { ...PROFILE_DATA, id: 'kairo' };
+      : {
+          id: '',
+          name: 'Guest',
+          handle: 'Sign in to view your profile',
+          verified: false,
+          avatarUrl: '/images/plazza-icon.png',
+          followers: '0',
+          following: '0',
+          releases: '0',
+          bioLine1: 'Sign in to upload videos, follow artists, and build playlists.',
+          bioLine2: '',
+          linkLabel: '',
+        };
 
-  const contentGridItems =
-    isViewingOther || isSignedIn
-      ? myUploadedPosts.map((p) => ({
-          id: p.id,
-          title: p.title,
-          views: p.views_label,
-          thumbnailUrl: p.media_url,
-          objectPosition: p.object_position || 'center',
-        }))
-      : PROFILE_CONTENT_GRID;
+  const contentGridItems = myUploadedPosts.map((p) => ({
+    id: p.id,
+    title: p.title,
+    views: p.views_label,
+    thumbnailUrl: p.media_url,
+    objectPosition: p.object_position || 'center',
+  }));
 
   const likedGridItems = isSignedIn
     ? dbPosts
@@ -193,18 +140,23 @@ export function DesktopProfileView({
           thumbnailUrl: p.media_url,
           objectPosition: p.object_position || 'center',
         }))
-    : PROFILE_CONTENT_GRID;
+    : [];
 
-  const allPlaylists =
-    dbPlaylists.length > 0
-      ? dbPlaylists.map((p) => ({
-          id: p.id,
-          title: p.title,
-          trackCount: p.track_count,
-          coverUrl: p.cover_url,
-        }))
-      : [...PROFILE_PLAYLISTS, ...EXTRA_PLAYLISTS];
-  const allSaved = [...PROFILE_RELEASES, ...EXTRA_SAVED];
+  const allPlaylists = dbPlaylists.map((p) => ({
+    id: p.id,
+    title: p.title,
+    trackCount: p.track_count,
+    coverUrl: p.cover_url,
+  }));
+
+  const allSaved = dbReleases.map((r) => ({
+    id: r.id,
+    title: r.title,
+    type: r.release_type,
+    year: r.year,
+    plays: r.plays_label,
+    coverUrl: r.cover_url,
+  }));
 
   const headerTitle =
     sectionMode === 'liked'
@@ -306,13 +258,21 @@ export function DesktopProfileView({
                       ? 'Following'
                       : 'Follow'}
                   </button>
-                ) : (
+                ) : isSignedIn ? (
                   <button
                     type="button"
                     onClick={openEditProfile}
                     className="rounded-full border border-white/[0.14] bg-[#1A1A20] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-[#FF7A1A]/60 active:scale-95"
                   >
                     Edit Profile
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAuthModalOpen(true)}
+                    className="rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-6 py-2 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] active:scale-95"
+                  >
+                    Sign In
                   </button>
                 )}
                 <button
@@ -520,6 +480,11 @@ export function DesktopProfileView({
         {activeTab === 'playlists' && (
           <section className="space-y-3">
             <SectionHeader title={`${allPlaylists.length} Playlists`} />
+            {allPlaylists.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-14 text-center text-[13px] text-[#A4A4AE]">
+                No playlists yet.
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
               {allPlaylists.map((playlist) => (
                 <button
@@ -550,12 +515,18 @@ export function DesktopProfileView({
                 </button>
               ))}
             </div>
+            )}
           </section>
         )}
 
         {activeTab === 'releases' && (
           <section className="space-y-3">
             <SectionHeader title={`${allSaved.length} Saved Releases`} />
+            {allSaved.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-14 text-center text-[13px] text-[#A4A4AE]">
+                No saved releases yet.
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
               {allSaved.map((release) => (
                 <div
@@ -583,6 +554,7 @@ export function DesktopProfileView({
                 </div>
               ))}
             </div>
+            )}
           </section>
         )}
       </div>

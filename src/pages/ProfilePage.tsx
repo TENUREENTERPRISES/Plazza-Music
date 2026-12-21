@@ -8,12 +8,6 @@ import {
   Share,
   Trash2,
 } from 'lucide-react';
-import {
-  PROFILE_CONTENT_GRID,
-  PROFILE_DATA,
-  PROFILE_PLAYLISTS,
-  PROFILE_RELEASES,
-} from '../data/mockData';
 import type { ProfileTabId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
@@ -39,10 +33,12 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
     currentArtist,
     artists: dbArtists,
     posts: dbPosts,
+    releases: dbReleases,
     playlists: dbPlaylists,
     viewingArtistId,
     setSelectedPostId,
     openEditProfile,
+    setAuthModalOpen,
     deletePost,
     hasInteraction,
     toggleInteraction,
@@ -79,11 +75,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
         handle: viewedArtist!.handle,
         verified: viewedArtist!.verified,
         avatarUrl: viewedArtist!.avatar_url,
-        followers:
-          typeof viewedArtist!.followers_count === 'number' &&
-          (viewedArtist!.followers_count > 0 || !viewedArtist!.verified)
-            ? String(viewedArtist!.followers_count)
-            : viewedArtist!.followers_label,
+        followers: String(viewedArtist!.followers_count ?? 0),
         following: String(viewedArtist!.following_count),
         releases: String(myPosts.length),
         bioLine1: viewedArtist!.bio_line_1 || 'Creator on PLAZZA Music.',
@@ -95,7 +87,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           name: currentArtist?.full_name || user!.email?.split('@')[0] || 'Artist',
           handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
           verified: currentArtist?.verified ?? false,
-          avatarUrl: currentArtist?.avatar_url || PROFILE_DATA.avatarUrl,
+          avatarUrl: currentArtist?.avatar_url || '/images/plazza-icon.png',
           followers: String(currentArtist?.followers_count ?? 0),
           following: String(
             currentArtist?.following_count ?? getInteractionCount('artist', 'follow'),
@@ -104,18 +96,26 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           bioLine1: currentArtist?.bio_line_1 || 'Creator on PLAZZA Music.',
           bioLine2: currentArtist?.bio_line_2 || '',
         }
-      : { ...PROFILE_DATA, id: 'kairo' };
+      : {
+          id: '',
+          name: 'Guest',
+          handle: 'Sign in to view your profile',
+          verified: false,
+          avatarUrl: '/images/plazza-icon.png',
+          followers: '0',
+          following: '0',
+          releases: '0',
+          bioLine1: 'Sign in to upload videos, follow artists, and build playlists.',
+          bioLine2: '',
+        };
 
-  const contentGrid =
-    isViewingOther || isSignedIn
-      ? myPosts.map((p) => ({
-          id: p.id,
-          title: p.title,
-          views: p.views_label,
-          thumbnailUrl: p.media_url,
-          objectPosition: p.object_position || 'center',
-        }))
-      : PROFILE_CONTENT_GRID;
+  const contentGrid = myPosts.map((p) => ({
+    id: p.id,
+    title: p.title,
+    views: p.views_label,
+    thumbnailUrl: p.media_url,
+    objectPosition: p.object_position || 'center',
+  }));
 
   const likedGrid = isSignedIn
     ? dbPosts
@@ -127,17 +127,25 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           thumbnailUrl: p.media_url,
           objectPosition: p.object_position || 'center',
         }))
-    : PROFILE_CONTENT_GRID.slice(0, 3);
+    : [];
 
-  const playlistsList =
-    dbPlaylists.length > 0
-      ? dbPlaylists.map((p) => ({
-          id: p.id,
-          title: p.title,
-          trackCount: p.track_count,
-          coverUrl: p.cover_url,
-        }))
-      : PROFILE_PLAYLISTS;
+  const releasesList = dbReleases
+    .filter((r) => (profileView.id ? r.artist_id === profileView.id : false))
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      type: r.release_type,
+      year: r.year,
+      plays: r.plays_label,
+      coverUrl: r.cover_url,
+    }));
+
+  const playlistsList = dbPlaylists.map((p) => ({
+    id: p.id,
+    title: p.title,
+    trackCount: p.track_count,
+    coverUrl: p.cover_url,
+  }));
 
   return (
     <div className="flex h-full w-full flex-col bg-[#09090B]">
@@ -239,13 +247,21 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                 ? 'Following'
                 : 'Follow'}
             </button>
-          ) : (
+          ) : isSignedIn ? (
             <button
               type="button"
               onClick={openEditProfile}
               className="flex-1 rounded-full border border-white/[0.12] bg-[#16161A] py-[9px] text-[13.5px] font-semibold text-[#F8F8FA] transition-colors hover:border-white/25 active:scale-[0.98]"
             >
               Edit Profile
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="flex-1 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] py-[9px] text-[13.5px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] active:scale-[0.98]"
+            >
+              Sign In
             </button>
           )}
           <button
@@ -346,54 +362,66 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           )}
 
           {activeTab === 'releases' && (
-            <div className="space-y-2.5">
-              {PROFILE_RELEASES.map((release) => (
-                <div
-                  key={release.id}
-                  className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
-                >
-                  <img
-                    src={release.coverUrl}
-                    alt={release.title}
-                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-semibold text-white">
-                      {release.title}
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-[#A4A4AE]">
-                      {release.type} · {release.year} · {release.plays} plays
-                    </p>
+            releasesList.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-[#A4A4AE]">
+                No releases yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {releasesList.map((release) => (
+                  <div
+                    key={release.id}
+                    className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
+                  >
+                    <img
+                      src={release.coverUrl}
+                      alt={release.title}
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-white">
+                        {release.title}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-[#A4A4AE]">
+                        {release.type} · {release.year} · {release.plays} plays
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )
           )}
 
           {activeTab === 'playlists' && (
-            <div className="space-y-2.5">
-              {playlistsList.map((playlist) => (
-                <div
-                  key={playlist.id}
-                  className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
-                >
-                  <img
-                    src={playlist.coverUrl}
-                    alt={playlist.title}
-                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-semibold text-white">
-                      {playlist.title}
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#A4A4AE]">
-                      <ListMusic className="h-3.5 w-3.5 text-[#FF7A1A]" />
-                      {playlist.trackCount} tracks
-                    </p>
+            playlistsList.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-[#A4A4AE]">
+                No playlists yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {playlistsList.map((playlist) => (
+                  <div
+                    key={playlist.id}
+                    className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#141418] p-2.5"
+                  >
+                    <img
+                      src={playlist.coverUrl}
+                      alt={playlist.title}
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-white">
+                        {playlist.title}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#A4A4AE]">
+                        <ListMusic className="h-3.5 w-3.5 text-[#FF7A1A]" />
+                        {playlist.trackCount} tracks
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )
           )}
 
           {activeTab === 'liked' && (

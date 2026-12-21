@@ -10,7 +10,6 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { STUDIO_CONTENT_ITEMS, STUDIO_DRAFTS } from '../data/mockData';
 import type { StudioTabId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SegmentedTabs } from '../components/ui/SegmentedTabs';
@@ -31,6 +30,7 @@ const STUDIO_TABS = [
 export function StudioPage({ onNavigate }: StudioPageProps) {
   const {
     user,
+    currentArtist,
     posts: dbPosts,
     openUploadVideo,
     deletePost,
@@ -39,8 +39,12 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
   const [activeTab, setActiveTab] = useState<StudioTabId>('create');
   const [showDraftsNotice, setShowDraftsNotice] = useState<string | null>(null);
 
-  const liveStudioItems = dbPosts
-    .filter((p) => p.show_in_studio && p.status !== 'draft')
+  const myPosts = user
+    ? dbPosts.filter((p) => p.owner_user_id === user.id || p.artist_id === user.id)
+    : [];
+
+  const studioItems = myPosts
+    .filter((p) => p.status !== 'draft' && p.status !== 'private')
     .map((p) => ({
       id: p.id,
       title: p.title,
@@ -48,10 +52,10 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
       thumbnailUrl: p.media_url,
       metaText: p.meta_text,
       status: p.status,
-      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
+      canDelete: true,
     }));
 
-  const liveDrafts = dbPosts
+  const draftItems = myPosts
     .filter((p) => p.status === 'draft' || p.status === 'private')
     .map((p) => ({
       id: p.id,
@@ -60,17 +64,12 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
       thumbnailUrl: p.media_url,
       metaText: p.meta_text,
       status: p.status,
-      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
+      canDelete: true,
     }));
 
-  const studioItems =
-    liveStudioItems.length > 0
-      ? liveStudioItems
-      : STUDIO_CONTENT_ITEMS.map((i) => ({ ...i, canDelete: false }));
-  const draftItems =
-    liveDrafts.length > 0
-      ? liveDrafts
-      : STUDIO_DRAFTS.map((i) => ({ ...i, canDelete: false }));
+  const totalLikes = myPosts.reduce((sum, p) => sum + (p.likes_count ?? 0), 0);
+  const totalComments = myPosts.reduce((sum, p) => sum + (p.comments_count ?? 0), 0);
+  const totalShares = myPosts.reduce((sum, p) => sum + (p.shares_count ?? 0), 0);
 
   const handleQuickAction = (label: string) => {
     setShowDraftsNotice(label);
@@ -200,10 +199,17 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
             <section className="space-y-3 pt-1">
               <SectionHeader
                 title="Your Content"
-                actionLabel="See All"
+                actionLabel={studioItems.length > 0 ? 'See All' : undefined}
                 onAction={() => setActiveTab('content')}
               />
 
+              {studioItems.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-4 py-8 text-center text-[12.5px] text-[#A4A4AE]">
+                  {user
+                    ? 'You have not uploaded any videos yet.'
+                    : 'Sign in to upload and manage your videos.'}
+                </div>
+              ) : (
               <div className="space-y-3">
                 {studioItems.map((item) => (
                   <div
@@ -254,6 +260,7 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
                   </div>
                 ))}
               </div>
+              )}
             </section>
           </div>
         )}
@@ -358,10 +365,10 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2.5">
               {[
-                { label: 'Monthly Views', value: '4.2M', delta: '+18%' },
-                { label: 'New Followers', value: '38.4K', delta: '+12%' },
-                { label: 'Stream Plays', value: '1.9M', delta: '+24%' },
-                { label: 'Live Peak', value: '12.4K', delta: '+9%' },
+                { label: 'Published Videos', value: String(studioItems.length) },
+                { label: 'Followers', value: String(currentArtist?.followers_count ?? 0) },
+                { label: 'Total Likes', value: String(totalLikes) },
+                { label: 'Comments & Shares', value: String(totalComments + totalShares) },
               ].map((stat) => (
                 <div
                   key={stat.label}
@@ -371,39 +378,20 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
                   <p className="font-display mt-1 text-[22px] font-bold text-white">
                     {stat.value}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] font-medium text-[#FF7A1A]">
-                    {stat.delta} vs last month
-                  </p>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-2xl border border-[#FF7A1A]/35 bg-[#141418] p-4">
-              <div className="mb-3 flex items-center gap-2">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#141418] p-4 text-center">
+              <div className="mb-1.5 flex items-center justify-center gap-2">
                 <BarChart3 className="h-4 w-4 text-[#FF7A1A]" />
                 <span className="text-[13.5px] font-semibold text-white">
-                  Weekly Reach
+                  Live Account Analytics
                 </span>
               </div>
-              <div className="flex h-[110px] items-end justify-between gap-2 pt-2">
-                {[38, 52, 46, 74, 66, 92, 81].map((h, i) => (
-                  <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
-                    <div
-                      className="w-full rounded-t-md"
-                      style={{
-                        height: `${h}%`,
-                        background:
-                          i === 5
-                            ? 'linear-gradient(180deg, #FF9B4A 0%, #E55208 100%)'
-                            : 'rgba(255, 122, 26, 0.35)',
-                      }}
-                    />
-                    <span className="text-[10px] text-[#8E8E98]">
-                      {['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <p className="text-[12px] text-[#A4A4AE]">
+                All metrics above are calculated directly from your real Supabase account activity.
+              </p>
             </div>
           </div>
         )}

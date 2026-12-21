@@ -16,104 +16,6 @@ interface DesktopDiscoverViewProps {
   onOpenProfile: (artistId?: string) => void;
 }
 
-const FOR_YOU_POSTS: DesktopFeedPost[] = [
-  {
-    id: 'fy-kairo-live',
-    artistId: 'kairo',
-    artistName: 'Kairo',
-    verified: true,
-    subtitle: 'Midnight Drive – Live Performance',
-    avatarUrl: '/images/kairo-discover.jpg',
-    mediaUrl: '/images/kairo-desktop-live.jpg',
-    likes: '24.6K',
-    comments: '512',
-    bookmarks: '3,480',
-    shares: '112',
-    tags: [
-      { label: 'Live', variant: 'music' },
-      { label: 'Acoustic', variant: 'dot' },
-      { label: 'New Release', variant: 'featured' },
-    ],
-    isOwnPost: false,
-  },
-  {
-    id: 'fy-kairo-official',
-    artistId: 'kairo',
-    artistName: 'Kairo',
-    verified: true,
-    subtitle: '"Midnight Drive" — Official Video',
-    avatarUrl: '/images/kairo-discover.jpg',
-    mediaUrl: '/images/kairo-discover.jpg',
-    likes: '41.2K',
-    comments: '890',
-    bookmarks: '6,120',
-    shares: '348',
-    tags: [
-      { label: 'Music Video', variant: 'music' },
-      { label: 'Pop', variant: 'dot' },
-      { label: 'Trending', variant: 'featured' },
-    ],
-    isOwnPost: false,
-  },
-  {
-    id: 'fy-noah-london',
-    artistId: 'noah-r',
-    artistName: 'Noah Rivers',
-    verified: true,
-    subtitle: 'Falling Back – Live from London',
-    avatarUrl: '/images/noah-featured.jpg',
-    mediaUrl: '/images/live-concert.jpg',
-    likes: '18.2K',
-    comments: '394',
-    bookmarks: '2,110',
-    shares: '86',
-    tags: [
-      { label: 'Live', variant: 'music' },
-      { label: 'Indie', variant: 'dot' },
-      { label: 'Featured', variant: 'featured' },
-    ],
-    isOwnPost: false,
-  },
-  {
-    id: 'fy-sienna-studio',
-    artistId: 'sienna',
-    artistName: 'Sienna',
-    verified: true,
-    subtitle: 'Afterglow – Late Night Vocal Take',
-    avatarUrl: '/images/sienna-portrait.jpg',
-    mediaUrl: '/images/studio-mic.jpg',
-    likes: '12.9K',
-    comments: '281',
-    bookmarks: '1,940',
-    shares: '64',
-    tags: [
-      { label: 'Studio Take', variant: 'music' },
-      { label: 'R&B', variant: 'dot' },
-      { label: 'Preview', variant: 'featured' },
-    ],
-    isOwnPost: false,
-  },
-  {
-    id: 'fy-ella-session',
-    artistId: 'ella-v',
-    artistName: 'Ella V',
-    verified: true,
-    subtitle: 'Quiet Hours – Rooftop Dusk Session',
-    avatarUrl: '/images/ella-portrait.jpg',
-    mediaUrl: '/images/skyline-silhouette.jpg',
-    likes: '9.4K',
-    comments: '175',
-    bookmarks: '1,280',
-    shares: '49',
-    tags: [
-      { label: 'Acoustic', variant: 'music' },
-      { label: 'Chill', variant: 'dot' },
-      { label: 'New Release', variant: 'featured' },
-    ],
-    isOwnPost: false,
-  },
-];
-
 export function DesktopDiscoverView({
   feedMode,
   onOpenProfile,
@@ -192,14 +94,11 @@ export function DesktopDiscoverView({
   }, [dbPosts, dbArtists, userId]);
 
   const posts = useMemo<DesktopFeedPost[]>(() => {
-    if (baseLivePosts.length === 0 && dbPosts.length === 0) {
-      return feedMode === 'following' ? [] : FOR_YOU_POSTS;
-    }
     if (feedMode === 'following') {
       return baseLivePosts.filter((p) => hasInteraction('artist', p.artistId, 'follow'));
     }
     return baseLivePosts;
-  }, [baseLivePosts, dbPosts.length, feedMode, hasInteraction]);
+  }, [baseLivePosts, feedMode, hasInteraction]);
 
   postsLengthRef.current = posts.length;
   activeIndexRef.current = activeIndex;
@@ -435,17 +334,21 @@ export function DesktopDiscoverView({
     [onOpenProfile],
   );
 
-  if (feedMode === 'following' && posts.length === 0) {
+  if (posts.length === 0) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
         <div className="max-w-[380px] rounded-[24px] border border-white/[0.1] bg-[#131317]/90 p-8 shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
           <p className="font-display text-[20px] font-bold text-white">
-            Your Following feed is empty
+            {feedMode === 'following'
+              ? 'Your Following feed is empty'
+              : 'No videos yet'}
           </p>
           <p className="mt-2 text-[13px] text-[#A4A4AE]">
-            {user
-              ? 'Follow creators on For You or Explore to see all of their published videos here.'
-              : 'Sign in and follow your favorite creators to build your Following feed.'}
+            {feedMode === 'following'
+              ? user
+                ? 'Follow creators on For You or Explore to see all of their published videos here.'
+                : 'Sign in and follow your favorite creators to build your Following feed.'
+              : 'Published videos uploaded by creators will appear here.'}
           </p>
         </div>
       </div>

@@ -13,11 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import {
-  FEATURED_RELEASES,
-  GENRES,
-  TRENDING_ARTISTS,
-} from '../data/mockData';
+import { GENRES } from '../data/genres';
 import type { ExploreCategoryId, TabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -53,6 +49,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
   const {
     artists: dbArtists,
     posts: dbPosts,
+    releases: dbReleases,
     setViewingArtistId,
     setSelectedPostId,
   } = usePlazzaData();
@@ -65,11 +62,26 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const isSearching = trimmedQuery.length > 0;
-  const activeFeatured = FEATURED_RELEASES[featuredIndex];
+  const artistLookupForFeatured = useMemo(
+    () => new Map(dbArtists.map((a) => [a.id, a])),
+    [dbArtists],
+  );
+  const featuredReleases = useMemo(
+    () =>
+      dbReleases.map((r) => ({
+        id: r.id,
+        artist: artistLookupForFeatured.get(r.artist_id)?.full_name ?? 'Artist',
+        title: r.title,
+        subtitle: r.subtitle || r.release_type,
+        imageUrl: r.cover_url,
+      })),
+    [dbReleases, artistLookupForFeatured],
+  );
+  const activeFeatured = featuredReleases[featuredIndex] ?? featuredReleases[0] ?? null;
 
-  const allArtists = useMemo(() => {
-    if (dbArtists.length > 0) {
-      return dbArtists.map((a) => ({
+  const allArtists = useMemo(
+    () =>
+      dbArtists.map((a) => ({
         id: a.id,
         displayName: a.display_name,
         fullName: a.full_name,
@@ -80,10 +92,9 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
           typeof a.followers_count === 'number' && a.followers_count > 0
             ? String(a.followers_count)
             : a.followers_label,
-      }));
-    }
-    return TRENDING_ARTISTS.map((a) => ({ ...a, handle: `@${a.id}` }));
-  }, [dbArtists]);
+      })),
+    [dbArtists],
+  );
 
   const artistLookup = useMemo(
     () => new Map(allArtists.map((a) => [a.id, a])),
@@ -340,6 +351,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
         </div>
 
         {/* Featured Release Hero Carousel */}
+        {activeFeatured && (
         <section className="space-y-2.5">
           <SectionHeader title="Featured Release" />
           <div className="relative h-[168px] w-full overflow-hidden rounded-2xl border border-white/[0.1] bg-[#131317]">
@@ -381,7 +393,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
           </div>
 
           <div className="flex items-center justify-center gap-1.5 pt-0.5">
-            {FEATURED_RELEASES.map((release, idx) => {
+            {featuredReleases.map((release, idx) => {
               const active = idx === featuredIndex;
               return (
                 <button
@@ -402,6 +414,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
             })}
           </div>
         </section>
+        )}
 
         {/* Genres 2×4 Pill Grid */}
         <section className="space-y-2.5">

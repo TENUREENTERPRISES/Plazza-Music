@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bell, ChevronDown } from 'lucide-react';
+import { Bell, ChevronDown, User } from 'lucide-react';
 import type { ProfileTabId, TabId } from './types/plazza';
-import { PROFILE_DATA } from './data/mockData';
 import { MobileShell } from './components/layout/MobileShell';
 import { BottomNav } from './components/layout/BottomNav';
 import {
@@ -271,12 +270,16 @@ export function App() {
             aria-label="Open profile"
             className="flex items-center gap-2 outline-none transition-transform active:scale-95"
           >
-            <span className="block h-[38px] w-[38px] overflow-hidden rounded-full border border-[#FF7A1A]/75 p-[1.5px] shadow-[0_0_14px_rgba(255,107,26,0.3)]">
-              <img
-                src={currentArtist?.avatar_url || PROFILE_DATA.avatarUrl}
-                alt={currentArtist?.full_name || PROFILE_DATA.name}
-                className="h-full w-full rounded-full object-cover object-top"
-              />
+            <span className="flex h-[38px] w-[38px] items-center justify-center overflow-hidden rounded-full border border-[#FF7A1A]/75 bg-[#141418] p-[1.5px] shadow-[0_0_14px_rgba(255,107,26,0.3)]">
+              {currentArtist?.avatar_url ? (
+                <img
+                  src={currentArtist.avatar_url}
+                  alt={currentArtist.full_name}
+                  className="h-full w-full rounded-full object-cover object-top"
+                />
+              ) : (
+                <User className="h-4 w-4 text-[#D4D4DC]" strokeWidth={1.9} />
+              )}
             </span>
             <ChevronDown className="h-4 w-4 text-[#D4D4DC]" strokeWidth={2} />
           </button>

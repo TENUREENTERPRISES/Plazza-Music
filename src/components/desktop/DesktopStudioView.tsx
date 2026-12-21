@@ -8,7 +8,6 @@ import {
   Upload,
   UserCog,
 } from 'lucide-react';
-import { STUDIO_CONTENT_ITEMS, STUDIO_DRAFTS } from '../../data/mockData';
 import type { StudioTabId, TabId } from '../../types/plazza';
 import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { SectionHeader } from '../ui/SectionHeader';
@@ -28,6 +27,7 @@ const STUDIO_TABS = [
 export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
   const {
     user,
+    currentArtist,
     openUploadVideo,
     openEditProfile,
     deletePost,
@@ -37,8 +37,12 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
   const [activeTab, setActiveTab] = useState<StudioTabId>('create');
   const [notice, setNotice] = useState<string | null>(null);
 
-  const liveStudioItems = dbPosts
-    .filter((p) => p.show_in_studio && p.status !== 'draft')
+  const myPosts = user
+    ? dbPosts.filter((p) => p.owner_user_id === user.id || p.artist_id === user.id)
+    : [];
+
+  const studioItems = myPosts
+    .filter((p) => p.status !== 'draft' && p.status !== 'private')
     .map((p) => ({
       id: p.id,
       title: p.title,
@@ -46,10 +50,10 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
       thumbnailUrl: p.media_url,
       metaText: p.meta_text,
       status: p.status,
-      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
+      canDelete: true,
     }));
 
-  const liveDrafts = dbPosts
+  const draftItems = myPosts
     .filter((p) => p.status === 'draft' || p.status === 'private')
     .map((p) => ({
       id: p.id,
@@ -58,17 +62,12 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
       thumbnailUrl: p.media_url,
       metaText: p.meta_text,
       status: p.status,
-      canDelete: Boolean(user && (p.owner_user_id === user.id || p.artist_id === user.id)),
+      canDelete: true,
     }));
 
-  const studioItems =
-    liveStudioItems.length > 0
-      ? liveStudioItems
-      : STUDIO_CONTENT_ITEMS.map((i) => ({ ...i, canDelete: false }));
-  const draftItems =
-    liveDrafts.length > 0
-      ? liveDrafts
-      : STUDIO_DRAFTS.map((i) => ({ ...i, canDelete: false }));
+  const totalLikes = myPosts.reduce((sum, p) => sum + (p.likes_count ?? 0), 0);
+  const totalComments = myPosts.reduce((sum, p) => sum + (p.comments_count ?? 0), 0);
+  const totalShares = myPosts.reduce((sum, p) => sum + (p.shares_count ?? 0), 0);
 
   const handleAction = (label: string) => {
     setNotice(label);
@@ -188,9 +187,16 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
             <section className="space-y-3">
               <SectionHeader
                 title="Your Content"
-                actionLabel="See All"
+                actionLabel={studioItems.length > 0 ? 'See All' : undefined}
                 onAction={() => setActiveTab('content')}
               />
+              {studioItems.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 bg-[#131317]/75 px-6 py-12 text-center text-[13px] text-[#A4A4AE]">
+                  {user
+                    ? 'You have not uploaded any videos yet. Click Upload Video above to post your first one.'
+                    : 'Sign in to upload and manage your videos.'}
+                </div>
+              ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {studioItems.map((item) => (
                   <div
@@ -233,6 +239,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                   </div>
                 ))}
               </div>
+              )}
             </section>
           </>
         )}
@@ -341,10 +348,10 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[
-                { label: 'Monthly Views', value: '4.2M', delta: '+18%' },
-                { label: 'New Followers', value: '38.4K', delta: '+12%' },
-                { label: 'Stream Plays', value: '1.9M', delta: '+24%' },
-                { label: 'Live Peak', value: '12.4K', delta: '+9%' },
+                { label: 'Published Videos', value: String(studioItems.length) },
+                { label: 'Followers', value: String(currentArtist?.followers_count ?? 0) },
+                { label: 'Total Likes', value: String(totalLikes) },
+                { label: 'Comments & Shares', value: String(totalComments + totalShares) },
               ].map((stat) => (
                 <div
                   key={stat.label}
@@ -354,39 +361,20 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                   <p className="font-display mt-1.5 text-[28px] font-bold text-white">
                     {stat.value}
                   </p>
-                  <p className="mt-1 text-[12px] font-medium text-[#FF7A1A]">
-                    {stat.delta} vs last month
-                  </p>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-[22px] border border-[#FF7A1A]/35 bg-[#131317]/95 p-6">
-              <div className="mb-4 flex items-center gap-2">
+            <div className="rounded-[22px] border border-white/[0.08] bg-[#131317]/95 p-6 text-center">
+              <div className="mb-2 flex items-center justify-center gap-2">
                 <BarChart3 className="h-5 w-5 text-[#FF7A1A]" />
                 <span className="text-[15px] font-semibold text-white">
-                  Weekly Reach
+                  Live Account Analytics
                 </span>
               </div>
-              <div className="flex h-[200px] items-end justify-between gap-4 pt-2">
-                {[38, 52, 46, 74, 66, 92, 81].map((h, i) => (
-                  <div key={i} className="flex flex-1 flex-col items-center gap-2">
-                    <div
-                      className="w-full max-w-[68px] rounded-t-lg"
-                      style={{
-                        height: `${h}%`,
-                        background:
-                          i === 5
-                            ? 'linear-gradient(180deg, #FF9B4A 0%, #E55208 100%)'
-                            : 'rgba(255, 122, 26, 0.35)',
-                      }}
-                    />
-                    <span className="text-[12px] text-[#A4A4AE]">
-                      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <p className="text-[13px] text-[#A4A4AE]">
+                All metrics above are calculated directly from your real Supabase account activity.
+              </p>
             </div>
           </div>
         )}

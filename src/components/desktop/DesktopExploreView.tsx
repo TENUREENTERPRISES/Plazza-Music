@@ -13,12 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import {
-  FEATURED_RELEASES,
-  GENRES,
-  PROFILE_CONTENT_GRID,
-  TRENDING_ARTISTS,
-} from '../../data/mockData';
+import { GENRES } from '../../data/genres';
 import type { ExploreCategoryId, TabId } from '../../types/plazza';
 import { SectionHeader } from '../ui/SectionHeader';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
@@ -69,6 +64,7 @@ export function DesktopExploreView({
     user,
     artists: dbArtists,
     posts: dbPosts,
+    releases: dbReleases,
     hasInteraction,
     toggleInteraction,
   } = usePlazzaData();
@@ -121,7 +117,22 @@ export function DesktopExploreView({
     return () => window.clearTimeout(timer);
   }, [trimmedQuery]);
 
-  const activeFeatured = FEATURED_RELEASES[featuredIndex];
+  const dbArtistMap = useMemo(
+    () => new Map(dbArtists.map((a) => [a.id, a])),
+    [dbArtists],
+  );
+  const featuredReleases = useMemo(
+    () =>
+      dbReleases.map((r) => ({
+        id: r.id,
+        artist: dbArtistMap.get(r.artist_id)?.full_name ?? 'Artist',
+        title: r.title,
+        subtitle: r.subtitle || r.release_type,
+        imageUrl: r.cover_url,
+      })),
+    [dbReleases, dbArtistMap],
+  );
+  const activeFeatured = featuredReleases[featuredIndex] ?? featuredReleases[0] ?? null;
 
   // Merge catalog artists + live search artists uniquely
   const mergedArtists = useMemo(() => {
@@ -152,9 +163,6 @@ export function DesktopExploreView({
               : a.followers_label,
         });
       }
-    }
-    if (map.size === 0) {
-      return TRENDING_ARTISTS.map((a) => ({ ...a, handle: `@${a.id}` }));
     }
     return Array.from(map.values());
   }, [dbArtists, remoteArtists]);
@@ -225,22 +233,22 @@ export function DesktopExploreView({
     });
   }, [mergedPosts, trimmedQuery, artistLookup]);
 
-  const browseVideoCards = useMemo(() => {
-    if (mergedPosts.length > 0) {
-      return mergedPosts.map((p) => ({
+  const browseVideoCards = useMemo(
+    () =>
+      mergedPosts.map((p) => ({
         id: p.id,
         title: p.title,
         views: p.views_label,
         thumbnailUrl: p.media_url,
         objectPosition: p.object_position || 'center',
-      }));
-    }
-    return PROFILE_CONTENT_GRID;
-  }, [mergedPosts]);
+      })),
+    [mergedPosts],
+  );
 
   const cycleFeatured = (delta: number) => {
+    if (featuredReleases.length === 0) return;
     setFeaturedIndex(
-      (idx) => (idx + delta + FEATURED_RELEASES.length) % FEATURED_RELEASES.length,
+      (idx) => (idx + delta + featuredReleases.length) % featuredReleases.length,
     );
     setIsPlayingFeatured(false);
   };
@@ -519,6 +527,7 @@ export function DesktopExploreView({
         )}
 
         {/* Widescreen Featured Release Hero Banner */}
+        {activeFeatured && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <SectionHeader title="Featured Release" />
@@ -595,7 +604,7 @@ export function DesktopExploreView({
             </div>
 
             <div className="absolute bottom-5 right-6 flex items-center gap-2">
-              {FEATURED_RELEASES.map((rel, idx) => (
+              {featuredReleases.map((rel, idx) => (
                 <button
                   key={rel.id}
                   type="button"
@@ -614,6 +623,7 @@ export function DesktopExploreView({
             </div>
           </div>
         </section>
+        )}
 
         {/* Genres Pill Row */}
         <section className="space-y-3">
