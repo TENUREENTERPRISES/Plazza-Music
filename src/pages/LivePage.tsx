@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Eye, Play, Radio } from 'lucide-react';
+import { Bell, Eye, Play, Radio, Trash2 } from 'lucide-react';
 import type { LiveTabId } from '../types/plazza';
 import { PageHeader } from '../components/layout/PageHeader';
 import { SegmentedTabs } from '../components/ui/SegmentedTabs';
@@ -15,10 +15,13 @@ const LIVE_TABS = [
 
 export function LivePage() {
   const {
+    user,
     liveEvents: dbEvents,
     artists: dbArtists,
     hasInteraction,
     toggleInteraction,
+    endLiveEvent,
+    deleteLiveEvent,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<LiveTabId>('live-now');
   const [isWatchingHero, setIsWatchingHero] = useState(false);
@@ -26,11 +29,13 @@ export function LivePage() {
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
   const heroEvent = dbEvents.find((ev) => ev.status === 'live_now') ?? null;
   const heroArtist = heroEvent ? artistMap.get(heroEvent.artist_id) : null;
+  const isHeroOwner = Boolean(user && heroEvent && heroEvent.artist_id === user.id);
 
   const upcomingEvents = dbEvents
     .filter((ev) => ev.status === 'upcoming')
     .map((ev) => ({
       id: ev.id,
+      artistId: ev.artist_id,
       title: ev.title,
       dateTime: ev.date_time_label,
       thumbnailUrl: ev.thumbnail_url,
@@ -118,17 +123,27 @@ export function LivePage() {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsWatchingHero((prev) => !prev)}
-                    className={`shrink-0 rounded-full px-4 py-[7px] text-[12.5px] font-semibold transition-all active:scale-95 ${
-                      isWatchingHero
-                        ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.45)]'
-                        : 'border border-[#FF7A1A]/85 bg-black/55 text-[#FFD2B0] backdrop-blur-sm hover:bg-[#FF7A1A]/20'
-                    }`}
-                  >
-                    {isWatchingHero ? 'Watching' : 'Watch Live'}
-                  </button>
+                  {isHeroOwner ? (
+                    <button
+                      type="button"
+                      onClick={() => void endLiveEvent(heroEvent.id)}
+                      className="shrink-0 rounded-full border border-red-400/60 bg-red-500/20 px-4 py-[7px] text-[12.5px] font-semibold text-red-200 backdrop-blur-sm transition-all active:scale-95"
+                    >
+                      End Live
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsWatchingHero((prev) => !prev)}
+                      className={`shrink-0 rounded-full px-4 py-[7px] text-[12.5px] font-semibold transition-all active:scale-95 ${
+                        isWatchingHero
+                          ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.45)]'
+                          : 'border border-[#FF7A1A]/85 bg-black/55 text-[#FFD2B0] backdrop-blur-sm hover:bg-[#FF7A1A]/20'
+                      }`}
+                    >
+                      {isWatchingHero ? 'Watching' : 'Watch Live'}
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -173,25 +188,35 @@ export function LivePage() {
                           {ev.dateTime}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleReminder(ev.id)}
-                        aria-label={
-                          ev.reminderSet
-                            ? `Remove reminder for ${ev.title}`
-                            : `Set reminder for ${ev.title}`
-                        }
-                        className="shrink-0 p-2 transition-transform active:scale-90"
-                      >
-                        <Bell
-                          strokeWidth={1.9}
-                          className={`h-[19px] w-[19px] transition-colors ${
+                        <button
+                          type="button"
+                          onClick={() => toggleReminder(ev.id)}
+                          aria-label={
                             ev.reminderSet
-                              ? 'text-[#FF7A1A] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
-                              : 'text-[#E5E5EA]/90 hover:text-white'
-                          }`}
-                        />
-                      </button>
+                              ? `Remove reminder for ${ev.title}`
+                              : `Set reminder for ${ev.title}`
+                          }
+                          className="shrink-0 p-2 transition-transform active:scale-90"
+                        >
+                          <Bell
+                            strokeWidth={1.9}
+                            className={`h-[19px] w-[19px] transition-colors ${
+                              ev.reminderSet
+                                ? 'text-[#FF7A1A] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
+                                : 'text-[#E5E5EA]/90 hover:text-white'
+                            }`}
+                          />
+                        </button>
+                        {user && ev.artistId === user.id && (
+                          <button
+                            type="button"
+                            onClick={() => void deleteLiveEvent(ev.id)}
+                            aria-label={`Delete ${ev.title}`}
+                            className="shrink-0 rounded-lg p-1.5 text-[#A4A4AE] hover:text-red-400"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                     </div>
                   ))}
                 </div>

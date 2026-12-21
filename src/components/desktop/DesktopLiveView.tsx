@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Eye, Play, Radio } from 'lucide-react';
+import { Bell, Eye, Play, Radio, Trash2 } from 'lucide-react';
 import type { LiveTabId } from '../../types/plazza';
 import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { SectionHeader } from '../ui/SectionHeader';
@@ -14,10 +14,13 @@ const LIVE_TABS = [
 
 export function DesktopLiveView() {
   const {
+    user,
     liveEvents: dbEvents,
     artists: dbArtists,
     hasInteraction,
     toggleInteraction,
+    endLiveEvent,
+    deleteLiveEvent,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<LiveTabId>('live-now');
   const [isWatchingHero, setIsWatchingHero] = useState(false);
@@ -25,11 +28,13 @@ export function DesktopLiveView() {
   const artistMap = new Map(dbArtists.map((a) => [a.id, a]));
   const heroEvent = dbEvents.find((ev) => ev.status === 'live_now') ?? null;
   const heroArtist = heroEvent ? artistMap.get(heroEvent.artist_id) : null;
+  const isHeroOwner = Boolean(user && heroEvent && heroEvent.artist_id === user.id);
 
   const upcomingEvents = dbEvents
     .filter((ev) => ev.status === 'upcoming')
     .map((ev) => ({
       id: ev.id,
+      artistId: ev.artist_id,
       title: ev.title,
       dateTime: ev.date_time_label,
       thumbnailUrl: ev.thumbnail_url,
@@ -115,17 +120,27 @@ export function DesktopLiveView() {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsWatchingHero((p) => !p)}
-                    className={`rounded-full px-6 py-2.5 text-[14px] font-semibold transition-all active:scale-95 ${
-                      isWatchingHero
-                        ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_20px_rgba(255,107,26,0.5)]'
-                        : 'border border-[#FF7A1A]/85 bg-black/55 text-[#FFD2B0] backdrop-blur-sm hover:bg-[#FF7A1A]/20'
-                    }`}
-                  >
-                    {isWatchingHero ? 'Watching Live' : 'Watch Live'}
-                  </button>
+                  {isHeroOwner ? (
+                    <button
+                      type="button"
+                      onClick={() => void endLiveEvent(heroEvent.id)}
+                      className="rounded-full border border-red-400/60 bg-red-500/20 px-6 py-2.5 text-[14px] font-semibold text-red-200 backdrop-blur-sm transition-all hover:bg-red-500/30 active:scale-95"
+                    >
+                      End Live Stream
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsWatchingHero((p) => !p)}
+                      className={`rounded-full px-6 py-2.5 text-[14px] font-semibold transition-all active:scale-95 ${
+                        isWatchingHero
+                          ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_20px_rgba(255,107,26,0.5)]'
+                          : 'border border-[#FF7A1A]/85 bg-black/55 text-[#FFD2B0] backdrop-blur-sm hover:bg-[#FF7A1A]/20'
+                      }`}
+                    >
+                      {isWatchingHero ? 'Watching Live' : 'Watch Live'}
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -176,22 +191,34 @@ export function DesktopLiveView() {
                             {ev.dateTime}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleReminder(ev.id)}
-                          aria-label={
-                            ev.reminderSet
-                              ? `Remove reminder for ${ev.title}`
-                              : `Set reminder for ${ev.title}`
-                          }
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all active:scale-90 ${
-                            ev.reminderSet
-                              ? 'border-[#FF7A1A]/65 bg-[#FF7A1A]/15 text-[#FF7A1A] shadow-[0_0_12px_rgba(255,122,26,0.35)]'
-                              : 'border-white/10 bg-[#1B1B20] text-[#E5E5EA] hover:border-white/25'
-                          }`}
-                        >
-                          <Bell className="h-[17px] w-[17px]" strokeWidth={1.9} />
-                        </button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleReminder(ev.id)}
+                            aria-label={
+                              ev.reminderSet
+                                ? `Remove reminder for ${ev.title}`
+                                : `Set reminder for ${ev.title}`
+                            }
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all active:scale-90 ${
+                              ev.reminderSet
+                                ? 'border-[#FF7A1A]/65 bg-[#FF7A1A]/15 text-[#FF7A1A] shadow-[0_0_12px_rgba(255,122,26,0.35)]'
+                                : 'border-white/10 bg-[#1B1B20] text-[#E5E5EA] hover:border-white/25'
+                            }`}
+                          >
+                            <Bell className="h-[17px] w-[17px]" strokeWidth={1.9} />
+                          </button>
+                          {user && ev.artistId === user.id && (
+                            <button
+                              type="button"
+                              onClick={() => void deleteLiveEvent(ev.id)}
+                              aria-label={`Delete ${ev.title}`}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#1B1B20] text-[#A4A4AE] hover:border-red-500/40 hover:text-red-400"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}

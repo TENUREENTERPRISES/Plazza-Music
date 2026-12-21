@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   DesktopFeedCard,
   type DesktopFeedPost,
@@ -391,35 +390,12 @@ export function DesktopDiscoverView({
         })}
       </div>
 
-      {/* Subtle Floating Up/Down Feed Scroll Controls */}
+      {/* Subtle Share Toast */}
       {shareToast && (
         <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-[#FF7A1A]/60 bg-[#141418]/95 px-4 py-2 text-[12.5px] font-medium text-[#FFC091] shadow-[0_12px_30px_rgba(0,0,0,0.6)] backdrop-blur-md">
           Link copied to clipboard!
         </div>
       )}
-      <div className="absolute right-6 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => scrollToIndex(activeIndex - 1, 'smooth')}
-          disabled={activeIndex === 0}
-          aria-label="Previous video"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#141418]/85 text-white transition-all hover:border-[#FF7A1A]/60 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ChevronUp className="h-5 w-5" />
-        </button>
-        <span className="text-[11px] font-medium text-[#A4A4AE]">
-          {activeIndex + 1}/{posts.length}
-        </span>
-        <button
-          type="button"
-          onClick={() => scrollToIndex(activeIndex + 1, 'smooth')}
-          disabled={activeIndex === posts.length - 1}
-          aria-label="Next video"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#141418]/85 text-white transition-all hover:border-[#FF7A1A]/60 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <ChevronDown className="h-5 w-5" />
-        </button>
-      </div>
     </div>
   );
 }

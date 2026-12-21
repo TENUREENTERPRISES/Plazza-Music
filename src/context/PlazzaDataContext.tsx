@@ -133,6 +133,18 @@ interface PlazzaDataContextValue {
   uploadModalOpen: boolean;
   setUploadModalOpen: (open: boolean) => void;
   uploadModalMode: 'upload' | 'record';
+  goLiveModalOpen: boolean;
+  setGoLiveModalOpen: (open: boolean) => void;
+  openGoLive: () => void;
+  createLiveEvent: (input: {
+    title: string;
+    subtitle: string;
+    status: 'live_now' | 'upcoming';
+    date_time_label: string;
+    thumbnail_url?: string;
+  }) => Promise<void>;
+  endLiveEvent: (eventId: string) => Promise<void>;
+  deleteLiveEvent: (eventId: string) => Promise<void>;
   editProfileModalOpen: boolean;
   setEditProfileModalOpen: (open: boolean) => void;
   commentsPostId: string | null;
@@ -202,6 +214,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadModalMode, setUploadModalMode] = useState<'upload' | 'record'>('upload');
+  const [goLiveModalOpen, setGoLiveModalOpen] = useState(false);
   const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [viewingArtistId, setViewingArtistId] = useState<string | null>(null);
@@ -386,6 +399,13 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
           void refreshCatalog();
         },
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'live_events' },
+        () => {
+          void refreshCatalog();
+        },
+      )
       .subscribe();
 
     const handleFocus = () => {
@@ -410,6 +430,83 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       setUploadModalOpen(true);
     },
     [session],
+  );
+
+  const openGoLive = useCallback(() => {
+    if (!session?.user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setGoLiveModalOpen(true);
+  }, [session]);
+
+  const createLiveEvent = useCallback(
+    async (input: {
+      title: string;
+      subtitle: string;
+      status: 'live_now' | 'upcoming';
+      date_time_label: string;
+      thumbnail_url?: string;
+    }) => {
+      if (!session?.user) {
+        setAuthModalOpen(true);
+        throw new Error('Please sign in first.');
+      }
+      await ensureArtistProfile(session.user);
+      const artist = artists.find((a) => a.id === session.user.id);
+      const id = `live-${Date.now()}`;
+      const { error } = await supabase.from('live_events').insert({
+        id,
+        artist_id: session.user.id,
+        title: input.title.trim(),
+        subtitle: input.subtitle.trim() || 'Live on PLAZZA Music',
+        status: input.status,
+        date_time_label: input.date_time_label,
+        thumbnail_url:
+          input.thumbnail_url || artist?.avatar_url || '/images/plazza-icon.png',
+        viewers_label: input.status === 'live_now' ? '1' : '0',
+        is_hero: input.status === 'live_now',
+        default_reminder: false,
+        sort_order: input.status === 'live_now' ? 0 : 10,
+      });
+      if (error) throw error;
+      await refreshCatalog();
+    },
+    [session, artists, ensureArtistProfile, refreshCatalog],
+  );
+
+  const endLiveEvent = useCallback(
+    async (eventId: string) => {
+      if (!session?.user) return;
+      const { error } = await supabase
+        .from('live_events')
+        .update({ status: 'past', is_hero: false })
+        .eq('id', eventId)
+        .eq('artist_id', session.user.id);
+      if (error) throw error;
+      setLiveEvents((prev) =>
+        prev.map((ev) =>
+          ev.id === eventId ? { ...ev, status: 'past', is_hero: false } : ev,
+        ),
+      );
+      await refreshCatalog();
+    },
+    [session, refreshCatalog],
+  );
+
+  const deleteLiveEvent = useCallback(
+    async (eventId: string) => {
+      if (!session?.user) return;
+      const { error } = await supabase
+        .from('live_events')
+        .delete()
+        .eq('id', eventId)
+        .eq('artist_id', session.user.id);
+      if (error) throw error;
+      setLiveEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+      await refreshCatalog();
+    },
+    [session, refreshCatalog],
   );
 
   const deletePost = useCallback(
@@ -684,6 +781,12 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         uploadModalOpen,
         setUploadModalOpen,
         uploadModalMode,
+        goLiveModalOpen,
+        setGoLiveModalOpen,
+        openGoLive,
+        createLiveEvent,
+        endLiveEvent,
+        deleteLiveEvent,
         editProfileModalOpen,
         setEditProfileModalOpen,
         commentsPostId,

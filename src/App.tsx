@@ -15,6 +15,7 @@ import { DesktopStudioView } from './components/desktop/DesktopStudioView';
 import { DesktopCommunityPlaylistsView } from './components/desktop/DesktopCommunityPlaylistsView';
 import { AuthModal } from './components/auth/AuthModal';
 import { UploadVideoModal } from './components/studio/UploadVideoModal';
+import { GoLiveModal } from './components/studio/GoLiveModal';
 import { EditProfileModal } from './components/profile/EditProfileModal';
 import { CommentsModal } from './components/comments/CommentsModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
@@ -327,6 +328,7 @@ export function App() {
       )}
       <AuthModal />
       <UploadVideoModal />
+      <GoLiveModal onNavigate={handleMobileNavigate} />
       <EditProfileModal />
       <CommentsModal onOpenArtistProfile={handleOpenArtistProfile} />
     </>

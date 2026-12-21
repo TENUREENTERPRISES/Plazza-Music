@@ -27,12 +27,13 @@ const STUDIO_TABS = [
   { id: 'analytics' as const, label: 'Analytics' },
 ];
 
-export function StudioPage({ onNavigate }: StudioPageProps) {
+export function StudioPage(_props: StudioPageProps) {
   const {
     user,
     currentArtist,
     posts: dbPosts,
     openUploadVideo,
+    openGoLive,
     deletePost,
     updatePostStatus,
   } = usePlazzaData();
@@ -170,7 +171,7 @@ export function StudioPage({ onNavigate }: StudioPageProps) {
 
               <button
                 type="button"
-                onClick={() => onNavigate('live')}
+                onClick={openGoLive}
                 className="flex h-[84px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.1] bg-[#141418] transition-colors hover:border-[#FF7A1A]/45 active:scale-[0.98]"
               >
                 <Radio className="h-[22px] w-[22px] text-[#F4F4F6]" strokeWidth={1.7} />

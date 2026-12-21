@@ -24,11 +24,12 @@ const STUDIO_TABS = [
   { id: 'analytics' as const, label: 'Analytics' },
 ];
 
-export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
+export function DesktopStudioView(_props: DesktopStudioViewProps) {
   const {
     user,
     currentArtist,
     openUploadVideo,
+    openGoLive,
     openEditProfile,
     deletePost,
     updatePostStatus,
@@ -158,7 +159,7 @@ export function DesktopStudioView({ onNavigate }: DesktopStudioViewProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate('live')}
+                  onClick={openGoLive}
                   className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.1] bg-[#131317]/95 p-5 transition-colors hover:border-[#FF7A1A]/50 active:scale-[0.98]"
                 >
                   <Radio className="h-6 w-6 text-white" strokeWidth={1.7} />
