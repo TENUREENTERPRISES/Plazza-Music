@@ -8,10 +8,12 @@ import {
   LogOut,
   Music,
   Shield,
+  Trash2,
   User,
   Volume2,
 } from 'lucide-react';
 import type { TabId } from '../types/plazza';
+import { supabase } from '../lib/supabase';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface SettingsPageProps {
@@ -108,6 +110,9 @@ export function SettingsPage({
     typeof window !== 'undefined' ? loadPrefs() : DEFAULT_PREFS,
   );
   const [signingOut, setSigningOut] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -127,6 +132,25 @@ export function SettingsPage({
       await signOut();
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!user) return;
+    setDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('delete_my_account');
+      if (rpcError) throw rpcError;
+      setDeleteConfirmOpen(false);
+      await signOut();
+      onNavigate('discover');
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Could not delete account. Please try again.',
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -230,6 +254,21 @@ export function SettingsPage({
                       <LogOut className="h-4 w-4" />
                       {signingOut ? 'Signing out...' : 'Sign Out'}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleteConfirmOpen(true);
+                    }}
+                    className="flex w-full items-center justify-between px-4 py-3.5 text-left text-red-400 transition-colors hover:bg-red-500/10"
+                  >
+                    <span className="flex items-center gap-2.5 text-[14px] font-medium">
+                      <Trash2 className="h-4 w-4" />
+                      Delete Account
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-red-400/70" />
                   </button>
                 </>
               ) : (
@@ -409,6 +448,50 @@ export function SettingsPage({
           </section>
         </div>
       </div>
+
+      {deleteConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm"
+          onClick={() => !deletingAccount && setDeleteConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-[390px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-[18px] font-bold text-white">
+              Delete Account
+            </h3>
+            <p className="mt-2 text-[13px] leading-relaxed text-[#B4B4BE]">
+              Are you sure you want to permanently delete your PLAZZA MUSIC account? Your profile, uploaded videos, comments, and playlists will be removed and cannot be recovered.
+            </p>
+
+            {deleteError && (
+              <p className="mt-3 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">
+                {deleteError}
+              </p>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteConfirmOpen(false)}
+                className="rounded-full border border-white/15 bg-[#1A1A20] px-4 py-2 text-[13px] font-medium text-[#E5E5EA] hover:border-white/30 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => void handleDeleteAccount()}
+                className="rounded-full bg-red-600 px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-red-500 disabled:opacity-60"
+              >
+                {deletingAccount ? 'Deleting...' : 'Delete Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
