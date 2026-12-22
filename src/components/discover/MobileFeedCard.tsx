@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import {
   Heart,
   ListPlus,
@@ -54,6 +54,8 @@ interface MobileFeedCardProps {
   onDelete: (item: MobileFeedItem) => void;
   onOpenCreator: (artistId: string) => void;
   onVideoReady: (postId: string, video: HTMLVideoElement) => void;
+  onPrevSlide?: () => void;
+  onNextSlide?: () => void;
 }
 
 export const MobileFeedCard = memo(function MobileFeedCard({
@@ -76,7 +78,10 @@ export const MobileFeedCard = memo(function MobileFeedCard({
   onDelete,
   onOpenCreator,
   onVideoReady,
+  onPrevSlide,
+  onNextSlide,
 }: MobileFeedCardProps) {
+  const [progress, setProgress] = useState(0);
   const hasVideo = isVideoUrl(item.mediaUrl);
 
   const handleSectionRef = useCallback(
@@ -123,6 +128,10 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             muted={!isActive}
             onLoadedData={handleVideoReady}
             onCanPlay={handleVideoReady}
+            onTimeUpdate={(e) => {
+              const v = e.currentTarget;
+              if (v.duration > 0) setProgress(v.currentTime / v.duration);
+            }}
             ref={handleVideoRef}
             className="absolute inset-0 h-full w-full object-cover object-center [transform:translateZ(0)]"
           />
@@ -166,7 +175,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
 
       {/* Right Floating Action Rail */}
       <div
-        className="absolute bottom-[132px] right-3 z-20 flex flex-col items-center gap-3.5"
+        className="absolute bottom-[154px] right-3 z-20 flex flex-col items-center gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -176,12 +185,12 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           className="flex flex-col items-center gap-1 transition-transform active:scale-90"
         >
           <Heart
-            className={`h-[26px] w-[26px] drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] ${
-              isLiked ? 'fill-[#FF7A1A] text-[#FF7A1A]' : 'text-white'
+            className={`h-[28px] w-[28px] drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)] ${
+              isLiked ? 'fill-[#FF7A1A] text-[#FF7A1A]' : 'fill-white/10 text-white'
             }`}
             strokeWidth={1.9}
           />
-          <span className="text-[11.5px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+          <span className="text-[12px] font-semibold tabular-nums text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
             {item.likes}
           </span>
         </button>
@@ -193,10 +202,10 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           className="flex flex-col items-center gap-1 transition-transform active:scale-90"
         >
           <MessageCircleMore
-            className="h-[25px] w-[25px] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+            className="h-[27px] w-[27px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]"
             strokeWidth={1.9}
           />
-          <span className="text-[11.5px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+          <span className="text-[12px] font-semibold tabular-nums text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
             {item.comments}
           </span>
         </button>
@@ -208,7 +217,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           className="flex flex-col items-center gap-1 transition-transform active:scale-90"
         >
           <ListPlus
-            className="h-[24px] w-[24px] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+            className="h-[26px] w-[26px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]"
             strokeWidth={1.9}
           />
         </button>
@@ -220,10 +229,10 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           className="flex flex-col items-center gap-1 transition-transform active:scale-90"
         >
           <Send
-            className="h-[23px] w-[23px] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+            className="h-[25px] w-[25px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)]"
             strokeWidth={1.9}
           />
-          <span className="text-[11.5px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+          <span className="text-[12px] font-semibold tabular-nums text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
             {item.shares}
           </span>
         </button>
@@ -243,9 +252,9 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           type="button"
           onClick={() => openReportContentModal(item.id)}
           aria-label="More options"
-          className="mt-0.5 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform active:scale-90"
+          className="mt-0.5 text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)] transition-transform active:scale-90"
         >
-          <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={2} />
+          <MoreHorizontal className="h-[23px] w-[23px]" strokeWidth={2.2} />
         </button>
       </div>
 
@@ -258,7 +267,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           <ArtistAvatar
             src={item.avatarUrl}
             alt={item.artistName}
-            size={42}
+            size={44}
             ring
             onClick={handleOpenCreator}
           />
@@ -266,14 +275,16 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             <button
               type="button"
               onClick={handleOpenCreator}
-              className="flex items-center gap-1 text-left"
+              className="flex items-center gap-1.5 text-left"
             >
-              <span className="font-display truncate text-[15px] font-bold leading-tight text-white">
+              <span className="font-display truncate text-[16px] font-bold leading-tight tracking-[-0.01em] text-white">
                 {item.artistName}
               </span>
-              {item.verified && <VerifiedBadge className="h-[14px] w-[14px]" />}
+              {item.verified && (
+                <VerifiedBadge variant="orange" className="h-[15px] w-[15px]" />
+              )}
             </button>
-            <p className="truncate text-[12px] leading-tight text-[#C8C8D0]">
+            <p className="mt-0.5 truncate text-[12.5px] leading-tight text-[#C8C8D0]">
               {item.handle}
             </p>
           </div>
@@ -281,10 +292,10 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             <button
               type="button"
               onClick={() => onToggleFollow(item.artistId)}
-              className={`ml-1 rounded-full px-3.5 py-1 text-[12px] font-semibold transition-all active:scale-95 ${
+              className={`ml-1.5 rounded-full px-4 py-1 text-[12.5px] font-semibold transition-all active:scale-95 ${
                 isFollowed
                   ? 'border border-white/25 bg-white/15 text-white'
-                  : 'border border-[#FF7A1A]/85 bg-[#FF7A1A]/15 text-[#FFB076] hover:bg-[#FF7A1A]/25'
+                  : 'border border-[#FF7A1A]/85 bg-[#FF7A1A]/15 text-white shadow-[0_0_12px_rgba(255,122,26,0.22)] hover:bg-[#FF7A1A]/25'
               }`}
             >
               {isFollowed ? 'Following' : 'Follow'}
@@ -292,9 +303,11 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           )}
         </div>
 
-        <div className="pr-14 text-[13px] leading-[1.35] text-[#F4F4F6]">
-          <p className="font-medium">{item.captionLine1}</p>
-          <p className="text-[#E5E5EA]/90">{item.captionLine2}</p>
+        <div className="space-y-0.5 pr-14 leading-[1.35] text-[#F4F4F6]">
+          <p className="font-display text-[15px] font-bold tracking-[-0.01em] text-white">
+            {item.captionLine1}
+          </p>
+          <p className="text-[13px] text-[#D4D4DC]">{item.captionLine2}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 pr-12">
@@ -336,8 +349,14 @@ export const MobileFeedCard = memo(function MobileFeedCard({
         <AudioPlayerBar
           title={item.trackTitle}
           artist={item.artistName}
+          artworkUrl={item.avatarUrl}
           isPlaying={isActive && isPlaying}
+          isLiked={isLiked}
+          progress={hasVideo ? progress : 0.35}
           onTogglePlay={onTogglePlayButton}
+          onToggleLike={() => onToggleLike(item.id)}
+          onPrev={onPrevSlide}
+          onNext={onNextSlide}
         />
       </div>
     </section>

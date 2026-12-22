@@ -36,10 +36,10 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-0.5 h-9 w-9 rounded-full opacity-80 blur-md"
+                  className="pointer-events-none absolute top-0.5 h-8 w-11 rounded-full opacity-90 blur-md"
                   style={{
                     background:
-                      'radial-gradient(circle, rgba(255, 118, 26, 0.42) 0%, rgba(255, 107, 26, 0) 72%)',
+                      'radial-gradient(circle, rgba(255, 122, 26, 0.5) 0%, rgba(255, 107, 26, 0) 75%)',
                   }}
                 />
               )}

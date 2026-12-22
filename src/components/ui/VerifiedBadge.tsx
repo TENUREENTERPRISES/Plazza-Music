@@ -1,8 +1,14 @@
 interface VerifiedBadgeProps {
   className?: string;
+  variant?: 'light' | 'orange';
 }
 
-export function VerifiedBadge({ className = 'h-[15px] w-[15px]' }: VerifiedBadgeProps) {
+export function VerifiedBadge({
+  className = 'h-[15px] w-[15px]',
+  variant = 'light',
+}: VerifiedBadgeProps) {
+  const fill = variant === 'orange' ? '#FF7A1A' : '#F8F8FA';
+  const stroke = variant === 'orange' ? '#FFFFFF' : '#09090B';
   return (
     <svg
       viewBox="0 0 20 20"
@@ -11,10 +17,10 @@ export function VerifiedBadge({ className = 'h-[15px] w-[15px]' }: VerifiedBadge
       className={`${className} shrink-0`}
       aria-label="Verified artist"
     >
-      <circle cx="10" cy="10" r="8.5" fill="#F8F8FA" />
+      <circle cx="10" cy="10" r="8.5" fill={fill} />
       <path
         d="M6.4 10.2L8.8 12.6L13.8 7.5"
-        stroke="#09090B"
+        stroke={stroke}
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"

@@ -303,7 +303,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       <header className="safe-pt pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pb-3">
         <div className="pointer-events-auto flex items-center gap-2.5">
           <PlazzaLogo className="h-[26px] w-[26px]" />
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -313,9 +313,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 scrollToIndex(0, 'auto');
                 void refreshCatalog();
               }}
-              className={`rounded-full px-3 py-1 text-[13px] font-semibold transition-all ${
+              className={`rounded-full px-3.5 py-1 text-[13px] font-semibold transition-all ${
                 feedMode === 'discover'
-                  ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                  ? 'border border-[#FF7A1A]/80 bg-[#FF7A1A]/15 text-white shadow-[0_0_14px_rgba(255,107,26,0.3)]'
                   : 'text-[#D4D4DC] hover:text-white'
               }`}
             >
@@ -331,11 +331,22 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               }}
               className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-all ${
                 feedMode === 'following'
-                  ? 'border border-[#FF7A1A]/70 bg-[#FF7A1A]/20 text-white shadow-[0_0_12px_rgba(255,107,26,0.28)]'
+                  ? 'border border-[#FF7A1A]/80 bg-[#FF7A1A]/15 text-white shadow-[0_0_14px_rgba(255,107,26,0.3)]'
                   : 'text-[#E5E5EA]/90 hover:text-white'
               }`}
             >
               Following
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('live')}
+              className="relative rounded-full px-2.5 py-1 text-[13px] font-medium text-[#E5E5EA]/90 transition-colors hover:text-white"
+            >
+              <span>Live</span>
+              <span
+                aria-hidden="true"
+                className="absolute right-1 top-1 h-[6px] w-[6px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.95)]"
+              />
             </button>
           </div>
         </div>
@@ -415,6 +426,16 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 onDelete={handleDeletePost}
                 onOpenCreator={openCreator}
                 onVideoReady={handleVideoReady}
+                onPrevSlide={
+                  idx > 0
+                    ? () => scrollToIndex(idx - 1, 'smooth')
+                    : undefined
+                }
+                onNextSlide={
+                  idx < displayedItems.length - 1
+                    ? () => scrollToIndex(idx + 1, 'smooth')
+                    : undefined
+                }
               />
             );
           })}
