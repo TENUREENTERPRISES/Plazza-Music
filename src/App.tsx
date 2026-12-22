@@ -22,6 +22,7 @@ import { AddToPlaylistModal } from './components/playlists/AddToPlaylistModal';
 import { BackgroundPlaylistPlayer } from './components/player/BackgroundPlaylistPlayer';
 import { NotificationsModal } from './components/notifications/NotificationsModal';
 import { CollectionReelModal } from './components/player/CollectionReelModal';
+import { ReportContentModal } from './components/report/ReportContentModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -362,6 +363,7 @@ export function App() {
         onOpenArtistProfile={handleOpenArtistProfile}
       />
       <CollectionReelModal />
+      <ReportContentModal />
       <BackgroundPlaylistPlayer />
     </>
   );

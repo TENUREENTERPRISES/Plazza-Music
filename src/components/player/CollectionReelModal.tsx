@@ -4,6 +4,7 @@ import {
   Heart,
   ListPlus,
   MessageCircleMore,
+  MoreHorizontal,
   Play,
   Send,
   X,
@@ -17,6 +18,7 @@ import {
 } from '../../lib/videoAutoplay';
 import { useFeedSnapObserver } from '../../hooks/useFeedSnapObserver';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
+import { openReportContentModal } from '../report/ReportContentModal';
 
 /**
  * Full-screen in-place vertical snap viewer for scrolling through Liked Videos
@@ -314,6 +316,15 @@ export function CollectionReelModal() {
                     className="flex flex-col items-center gap-1 active:scale-90"
                   >
                     <Send className="h-[22px] w-[22px] text-white" strokeWidth={1.9} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openReportContentModal(post.id)}
+                    aria-label="More options"
+                    className="flex flex-col items-center gap-1 active:scale-90"
+                  >
+                    <MoreHorizontal className="h-[22px] w-[22px] text-white" strokeWidth={2} />
                   </button>
                 </div>
 

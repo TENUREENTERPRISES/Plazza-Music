@@ -5,6 +5,7 @@ import {
   Heart,
   ListPlus,
   MessageCircleMore,
+  MoreHorizontal,
   Music2,
   Play,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { PlazzaLogo } from '../ui/PlazzaLogo';
+import { openReportContentModal } from '../report/ReportContentModal';
 import { isVideoUrl } from '../ui/MediaThumb';
 
 export interface DesktopFeedPost {
@@ -382,6 +384,15 @@ export const DesktopFeedCard = memo(function DesktopFeedCard({
             <span className="text-[11.5px] font-medium text-white">
               {post.shares}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openReportContentModal(post.id)}
+            aria-label="More options"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)] transition-transform hover:bg-white/10 active:scale-90"
+          >
+            <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={2} />
           </button>
 
           {post.isOwnPost && (

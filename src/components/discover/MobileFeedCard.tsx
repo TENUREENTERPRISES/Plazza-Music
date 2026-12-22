@@ -13,6 +13,7 @@ import {
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { AudioPlayerBar } from '../ui/AudioPlayerBar';
+import { openReportContentModal } from '../report/ReportContentModal';
 import { isVideoUrl } from '../ui/MediaThumb';
 
 export interface MobileFeedItem {
@@ -240,6 +241,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
 
         <button
           type="button"
+          onClick={() => openReportContentModal(item.id)}
           aria-label="More options"
           className="mt-0.5 text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform active:scale-90"
         >
