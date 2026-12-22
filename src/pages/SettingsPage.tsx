@@ -450,14 +450,8 @@ export function SettingsPage({
       </div>
 
       {deleteConfirmOpen && (
-        <div
-          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm"
-          onClick={() => !deletingAccount && setDeleteConfirmOpen(false)}
-        >
-          <div
-            className="w-full max-w-[390px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-[390px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
             <h3 className="font-display text-[18px] font-bold text-white">
               Delete Account
             </h3>

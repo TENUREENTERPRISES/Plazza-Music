@@ -74,14 +74,8 @@ export function ReportContentModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[140] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
-      onClick={close}
-    >
-      <div
-        className="w-full max-w-[390px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
+      <div className="w-full max-w-[390px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
         {step === 'options' && (
           <div>
             <div className="flex items-center justify-between">
