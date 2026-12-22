@@ -50,6 +50,8 @@ export function UploadVideoModal() {
 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ownershipPopupOpen, setOwnershipPopupOpen] = useState(false);
+  const [ownershipConfirmed, setOwnershipConfirmed] = useState(false);
 
   const stopCamera = () => {
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
@@ -67,6 +69,8 @@ export function UploadVideoModal() {
     if (uploadModalOpen) {
       setMode(uploadModalMode);
       setError(null);
+      setOwnershipPopupOpen(false);
+      setOwnershipConfirmed(false);
     } else {
       stopCamera();
     }
@@ -375,7 +379,10 @@ export function UploadVideoModal() {
               <button
                 type="button"
                 disabled={uploading}
-                onClick={(e) => void handleSubmit(e)}
+                onClick={() => {
+                  setOwnershipConfirmed(false);
+                  setOwnershipPopupOpen(true);
+                }}
                 className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] py-2.5 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:opacity-60"
               >
                 {uploading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -672,6 +679,55 @@ export function UploadVideoModal() {
         </>
         )}
       </div>
+
+      {ownershipPopupOpen && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-[420px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+            <h3 className="font-display text-[18px] font-bold text-white">
+              Content ownership
+            </h3>
+            <p className="mt-1.5 text-[13px] text-[#B4B4BE]">
+              Before publishing, please confirm:
+            </p>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/[0.1] bg-[#18181E] p-3.5 transition-colors hover:border-[#FF7A1A]/50">
+              <input
+                type="checkbox"
+                checked={ownershipConfirmed}
+                onChange={(e) => setOwnershipConfirmed(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF7A1A]"
+              />
+              <span className="text-[12.5px] leading-relaxed text-[#E5E5EA]">
+                I confirm that I own or have obtained all necessary rights and permissions to upload and distribute this content, including any music, recordings, beats, samples and video material.
+              </span>
+            </label>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnershipPopupOpen(false);
+                  setOwnershipConfirmed(false);
+                }}
+                className="rounded-full border border-white/15 bg-[#1A1A20] px-4 py-2 text-[13px] font-medium text-[#E5E5EA] hover:border-white/30"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!ownershipConfirmed || uploading}
+                onClick={(e) => {
+                  setOwnershipPopupOpen(false);
+                  void handleSubmit(e);
+                }}
+                className="rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-5 py-2 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Confirm &amp; Publish
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
