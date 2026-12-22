@@ -191,6 +191,8 @@ export function UploadVideoModal() {
     setRecordSeconds(0);
     setStep('edit');
     setError(null);
+    setOwnershipPopupOpen(false);
+    setOwnershipConfirmed(false);
     setUploadModalOpen(false);
   };
 
@@ -682,7 +684,10 @@ export function UploadVideoModal() {
       </div>
 
       {ownershipPopupOpen && (
-        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="w-full max-w-[420px] rounded-2xl border border-white/[0.14] bg-[#121216] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
             <h3 className="font-display text-[18px] font-bold text-white">
               Content ownership
@@ -695,17 +700,18 @@ export function UploadVideoModal() {
               type="button"
               role="checkbox"
               aria-checked={ownershipConfirmed}
+              disabled={uploading}
               onClick={() => setOwnershipConfirmed((prev) => !prev)}
               className={`mt-4 flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
                 ownershipConfirmed
-                  ? 'border-[#FF7A1A]/75 bg-[#FF7A1A]/10'
-                  : 'border-white/[0.1] bg-[#18181E] hover:border-[#FF7A1A]/50'
+                  ? 'border-emerald-500/85 bg-emerald-500/15'
+                  : 'border-white/[0.1] bg-[#18181E] hover:border-emerald-500/50'
               }`}
             >
               <span
                 className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                   ownershipConfirmed
-                    ? 'border-[#FF7A1A] bg-[#FF7A1A] text-white'
+                    ? 'border-emerald-500 bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.5)]'
                     : 'border-white/30 bg-[#121216] text-transparent'
                 }`}
               >
@@ -716,14 +722,21 @@ export function UploadVideoModal() {
               </span>
             </button>
 
+            {error && (
+              <p className="mt-3 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">
+                {error}
+              </p>
+            )}
+
             <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
                 type="button"
+                disabled={uploading}
                 onClick={() => {
                   setOwnershipPopupOpen(false);
                   setOwnershipConfirmed(false);
                 }}
-                className="rounded-full border border-white/15 bg-[#1A1A20] px-4 py-2 text-[13px] font-medium text-[#E5E5EA] hover:border-white/30"
+                className="rounded-full border border-white/15 bg-[#1A1A20] px-4 py-2 text-[13px] font-medium text-[#E5E5EA] hover:border-white/30 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -731,12 +744,16 @@ export function UploadVideoModal() {
                 type="button"
                 disabled={!ownershipConfirmed || uploading}
                 onClick={(e) => {
-                  setOwnershipPopupOpen(false);
                   void handleSubmit(e);
                 }}
-                className="rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-5 py-2 text-[13px] font-semibold text-white shadow-[0_0_18px_rgba(255,107,26,0.45)] transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+                className={`flex items-center gap-2 rounded-full px-5 py-2 text-[13px] font-semibold text-white transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
+                  ownershipConfirmed
+                    ? 'bg-emerald-500 shadow-[0_0_18px_rgba(16,185,129,0.45)] hover:bg-emerald-400'
+                    : 'bg-[#2A2A32]'
+                }`}
               >
-                Confirm &amp; Publish
+                {uploading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{uploading ? 'Posting...' : 'Confirm'}</span>
               </button>
             </div>
           </div>
