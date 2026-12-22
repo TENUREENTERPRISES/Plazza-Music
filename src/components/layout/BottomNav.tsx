@@ -30,29 +30,29 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               type="button"
               onClick={() => onSelectTab(id)}
               aria-current={isActive ? 'page' : undefined}
-              className="group relative flex flex-col items-center justify-center gap-1 py-1.5 outline-none transition-transform active:scale-95"
+              className="group relative flex flex-col items-center justify-center gap-1 py-1.5 outline-none transition-transform duration-200 ease-out active:scale-90"
             >
               {/* Soft warm radial glow behind active icon */}
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0.5 h-8 w-11 rounded-full opacity-90 blur-md"
-                  style={{
-                    background:
-                      'radial-gradient(circle, rgba(255, 122, 26, 0.5) 0%, rgba(255, 107, 26, 0) 75%)',
-                  }}
-                />
-              )}
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0.5 h-8 w-11 rounded-full blur-md transition-opacity duration-200 ease-out ${
+                  isActive ? 'opacity-90' : 'opacity-0'
+                }`}
+                style={{
+                  background:
+                    'radial-gradient(circle, rgba(255, 122, 26, 0.5) 0%, rgba(255, 107, 26, 0) 75%)',
+                }}
+              />
               <Icon
                 strokeWidth={isActive ? 2.1 : 1.7}
-                className={`relative z-10 h-[22px] w-[22px] transition-colors ${
+                className={`relative z-10 h-[22px] w-[22px] transition-all duration-200 ease-out ${
                   isActive
-                    ? 'text-[#FF7A1A] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
+                    ? 'scale-105 text-[#FF7A1A] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
                     : 'text-[#E5E5EA]/85 group-hover:text-white'
                 }`}
               />
               <span
-                className={`relative z-10 text-[10.5px] font-medium tracking-[-0.01em] transition-colors ${
+                className={`relative z-10 text-[10.5px] font-medium tracking-[-0.01em] transition-colors duration-200 ease-out ${
                   isActive ? 'text-[#FF7A1A]' : 'text-[#A4A4AE] group-hover:text-white'
                 }`}
               >

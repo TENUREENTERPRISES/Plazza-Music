@@ -340,7 +340,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
             <button
               type="button"
               onClick={() => onNavigate('live')}
-              className="relative rounded-full px-2.5 py-1 text-[13px] font-medium text-[#E5E5EA]/90 transition-colors hover:text-white"
+              className="relative rounded-full px-2.5 py-1 text-[13px] font-medium text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
             >
               <span>Live</span>
               <span
@@ -398,7 +398,11 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
         </div>
       ) : (
         /* Native CSS scroll-snap vertical feed with IntersectionObserver detection */
-        <div ref={containerRef} className="plazza-feed-scroll h-full w-full">
+        <div
+          key={feedMode}
+          ref={containerRef}
+          className="plazza-feed-scroll plazza-feed-switch h-full w-full"
+        >
           {displayedItems.map((item, idx) => {
             const dist = Math.abs(idx - activeIndex);
             const preload = dist <= 1 ? 'auto' : dist === 2 ? 'metadata' : 'none';

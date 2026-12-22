@@ -158,28 +158,30 @@ export function App() {
         <div className="h-[100dvh] w-full">
           <MobileShell>
             <main className="relative min-h-0 flex-1 overflow-hidden">
-              {activeTab === 'discover' && (
-                <DiscoverPage onNavigate={handleMobileNavigate} />
-              )}
-              {activeTab === 'explore' && (
-                <ExplorePage onNavigate={handleMobileNavigate} />
-              )}
-              {activeTab === 'studio' && (
-                <StudioPage onNavigate={handleMobileNavigate} />
-              )}
-              {activeTab === 'live' && <LivePage />}
-              {activeTab === 'profile' && (
-                <ProfilePage
-                  onNavigate={handleMobileNavigate}
-                  initialTab={profileInitialTab}
-                />
-              )}
-              {activeTab === 'settings' && (
-                <SettingsPage
-                  onNavigate={handleMobileNavigate}
-                  variant="mobile"
-                />
-              )}
+              <div key={activeTab} className="plazza-page-enter h-full w-full">
+                {activeTab === 'discover' && (
+                  <DiscoverPage onNavigate={handleMobileNavigate} />
+                )}
+                {activeTab === 'explore' && (
+                  <ExplorePage onNavigate={handleMobileNavigate} />
+                )}
+                {activeTab === 'studio' && (
+                  <StudioPage onNavigate={handleMobileNavigate} />
+                )}
+                {activeTab === 'live' && <LivePage />}
+                {activeTab === 'profile' && (
+                  <ProfilePage
+                    onNavigate={handleMobileNavigate}
+                    initialTab={profileInitialTab}
+                  />
+                )}
+                {activeTab === 'settings' && (
+                  <SettingsPage
+                    onNavigate={handleMobileNavigate}
+                    variant="mobile"
+                  />
+                )}
+              </div>
             </main>
             <BottomNav
               activeTab={activeTab}
@@ -309,46 +311,51 @@ export function App() {
 
         {/* Center Main Stage */}
         <main className="relative z-10 flex min-w-0 flex-1 items-center justify-center overflow-hidden">
-          {desktopNav === 'for-you' || desktopNav === 'following' ? (
-            <DesktopDiscoverView
-              feedMode={desktopNav}
-              onOpenProfile={handleOpenArtistProfile}
-            />
-          ) : desktopNav === 'community-playlists' ? (
-            <DesktopCommunityPlaylistsView onNavigate={handleMobileNavigate} />
-          ) : activeTab === 'explore' ? (
-            <DesktopExploreView
-              searchQuery={desktopSearch}
-              onSearchChange={setDesktopSearch}
-              onNavigate={handleMobileNavigate}
-              onOpenArtist={handleOpenArtistProfile}
-              onOpenPost={handleOpenPost}
-            />
-          ) : activeTab === 'live' ? (
-            <DesktopLiveView />
-          ) : activeTab === 'studio' ? (
-            <DesktopStudioView onNavigate={handleMobileNavigate} />
-          ) : activeTab === 'settings' ? (
-            <SettingsPage
-              onNavigate={handleMobileNavigate}
-              variant="desktop"
-            />
-          ) : (
-            <DesktopProfileView
-              initialTab={profileInitialTab}
-              sectionMode={
-                desktopNav === 'liked'
-                  ? 'liked'
-                  : desktopNav === 'playlists'
-                    ? 'playlists'
-                    : desktopNav === 'saved'
-                      ? 'saved'
-                      : 'profile'
-              }
-              onNavigate={handleMobileNavigate}
-              onOpenPost={handleOpenPost}
-            />
-          )}
+          <div
+            key={desktopNav}
+            className="plazza-page-enter flex h-full w-full items-center justify-center"
+          >
+            {desktopNav === 'for-you' || desktopNav === 'following' ? (
+              <DesktopDiscoverView
+                feedMode={desktopNav}
+                onOpenProfile={handleOpenArtistProfile}
+              />
+            ) : desktopNav === 'community-playlists' ? (
+              <DesktopCommunityPlaylistsView onNavigate={handleMobileNavigate} />
+            ) : activeTab === 'explore' ? (
+              <DesktopExploreView
+                searchQuery={desktopSearch}
+                onSearchChange={setDesktopSearch}
+                onNavigate={handleMobileNavigate}
+                onOpenArtist={handleOpenArtistProfile}
+                onOpenPost={handleOpenPost}
+              />
+            ) : activeTab === 'live' ? (
+              <DesktopLiveView />
+            ) : activeTab === 'studio' ? (
+              <DesktopStudioView onNavigate={handleMobileNavigate} />
+            ) : activeTab === 'settings' ? (
+              <SettingsPage
+                onNavigate={handleMobileNavigate}
+                variant="desktop"
+              />
+            ) : (
+              <DesktopProfileView
+                initialTab={profileInitialTab}
+                sectionMode={
+                  desktopNav === 'liked'
+                    ? 'liked'
+                    : desktopNav === 'playlists'
+                      ? 'playlists'
+                      : desktopNav === 'saved'
+                        ? 'saved'
+                        : 'profile'
+                }
+                onNavigate={handleMobileNavigate}
+                onOpenPost={handleOpenPost}
+              />
+            )}
+          </div>
         </main>
       </div>
       )}
