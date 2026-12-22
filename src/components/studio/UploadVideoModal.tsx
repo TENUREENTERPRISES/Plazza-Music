@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  Check,
   Circle,
   Film,
   Loader2,
@@ -690,17 +691,30 @@ export function UploadVideoModal() {
               Before publishing, please confirm:
             </p>
 
-            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/[0.1] bg-[#18181E] p-3.5 transition-colors hover:border-[#FF7A1A]/50">
-              <input
-                type="checkbox"
-                checked={ownershipConfirmed}
-                onChange={(e) => setOwnershipConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF7A1A]"
-              />
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={ownershipConfirmed}
+              onClick={() => setOwnershipConfirmed((prev) => !prev)}
+              className={`mt-4 flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                ownershipConfirmed
+                  ? 'border-[#FF7A1A]/75 bg-[#FF7A1A]/10'
+                  : 'border-white/[0.1] bg-[#18181E] hover:border-[#FF7A1A]/50'
+              }`}
+            >
+              <span
+                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                  ownershipConfirmed
+                    ? 'border-[#FF7A1A] bg-[#FF7A1A] text-white'
+                    : 'border-white/30 bg-[#121216] text-transparent'
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+              </span>
               <span className="text-[12.5px] leading-relaxed text-[#E5E5EA]">
                 I confirm that I own or have obtained all necessary rights and permissions to upload and distribute this content, including any music, recordings, beats, samples and video material.
               </span>
-            </label>
+            </button>
 
             <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
