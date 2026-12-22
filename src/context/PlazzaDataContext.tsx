@@ -451,10 +451,9 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       if (data.session?.user) {
         void loadInteractions(data.session.user.id);
-      } else if (!didAutoPromptRef.current) {
+      } else {
         didAutoPromptRef.current = true;
-        // Prompt login / signup popup once on first load if signed out
-        window.setTimeout(() => setAuthModalOpen(true), 500);
+        setAuthModalOpen(true);
       }
     });
 
@@ -467,6 +466,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         } else {
           setInteractions(new Set());
           setNotifications([]);
+          setAuthModalOpen(true);
         }
       },
     );

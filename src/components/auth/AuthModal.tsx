@@ -66,7 +66,8 @@ export function AuthModal() {
     return score;
   }, [password]);
 
-  if (!authModalOpen) return null;
+  if (!authModalOpen && user) return null;
+  if (!authModalOpen && !user) return null;
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -217,7 +218,7 @@ export function AuthModal() {
       role="dialog"
       aria-modal="true"
       aria-label="PLAZZA Music Account"
-      onClick={() => setAuthModalOpen(false)}
+      onClick={user ? () => setAuthModalOpen(false) : undefined}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -233,15 +234,17 @@ export function AuthModal() {
           }}
         />
 
-        {/* Close Button */}
-        <button
-          type="button"
-          onClick={() => setAuthModalOpen(false)}
-          aria-label="Close"
-          className="absolute right-4 top-4 z-30 flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.1] bg-black/45 text-[#B4B4BE] backdrop-blur-sm transition-all hover:border-white/25 hover:text-white active:scale-95"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        {/* Close Button (only when signed in) */}
+        {user && (
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(false)}
+            aria-label="Close"
+            className="absolute right-4 top-4 z-30 flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.1] bg-black/45 text-[#B4B4BE] backdrop-blur-sm transition-all hover:border-white/25 hover:text-white active:scale-95"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
 
         {/* Left Editorial Stage Panel (Desktop) */}
         <div className="relative hidden min-h-[520px] flex-col justify-between overflow-hidden bg-[#09090B] p-8 md:flex">
@@ -613,8 +616,8 @@ export function AuthModal() {
               </form>
 
               {/* Footer Links */}
-              <div className="flex flex-col items-center gap-2 pt-1 text-center">
-                {mode === 'reset' && (
+              {mode === 'reset' && (
+                <div className="flex flex-col items-center gap-2 pt-1 text-center">
                   <button
                     type="button"
                     onClick={() => switchMode('signin')}
@@ -622,15 +625,8 @@ export function AuthModal() {
                   >
                     Back to Sign In
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(false)}
-                  className="text-[12px] text-[#8E8E98] transition-colors hover:text-[#E5E5EA]"
-                >
-                  Continue browsing as guest
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           )}
         </div>
