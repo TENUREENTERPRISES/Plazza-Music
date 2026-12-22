@@ -317,6 +317,7 @@ export function DesktopProfileView({
                 </button>
                 <button
                   type="button"
+                  onClick={() => onNavigate('settings')}
                   aria-label="Settings"
                   className="flex h-[36px] w-[36px] items-center justify-center rounded-full border border-white/[0.14] bg-[#1A1A20] text-white transition-colors hover:border-white/30"
                 >

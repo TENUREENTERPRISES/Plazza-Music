@@ -28,6 +28,7 @@ import { ExplorePage } from './pages/ExplorePage';
 import { StudioPage } from './pages/StudioPage';
 import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
+import { SettingsPage } from './pages/SettingsPage';
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -112,6 +113,8 @@ export function App() {
       setViewingArtistId(null);
       setProfileInitialTab('content');
       setActiveTab('profile');
+    } else if (nav === 'settings') {
+      setActiveTab('settings');
     }
   };
 
@@ -142,6 +145,8 @@ export function App() {
     else if (tab === 'profile') {
       setProfileInitialTab('content');
       setDesktopNav('profile');
+    } else if (tab === 'settings') {
+      setDesktopNav('settings');
     }
   };
 
@@ -166,6 +171,12 @@ export function App() {
                 <ProfilePage
                   onNavigate={handleMobileNavigate}
                   initialTab={profileInitialTab}
+                />
+              )}
+              {activeTab === 'settings' && (
+                <SettingsPage
+                  onNavigate={handleMobileNavigate}
+                  variant="mobile"
                 />
               )}
             </main>
@@ -316,6 +327,11 @@ export function App() {
             <DesktopLiveView />
           ) : activeTab === 'studio' ? (
             <DesktopStudioView onNavigate={handleMobileNavigate} />
+          ) : activeTab === 'settings' ? (
+            <SettingsPage
+              onNavigate={handleMobileNavigate}
+              variant="desktop"
+            />
           ) : (
             <DesktopProfileView
               initialTab={profileInitialTab}

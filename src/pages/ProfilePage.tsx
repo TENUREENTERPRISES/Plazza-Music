@@ -187,6 +187,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
             </button>
             <button
               type="button"
+              onClick={() => onNavigate('settings')}
               aria-label="Settings"
               className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
             >

@@ -1,4 +1,4 @@
-export type TabId = 'discover' | 'explore' | 'studio' | 'live' | 'profile';
+export type TabId = 'discover' | 'explore' | 'studio' | 'live' | 'profile' | 'settings';
 
 export interface DiscoverTag {
   label: string;

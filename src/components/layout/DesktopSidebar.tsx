@@ -4,7 +4,6 @@ import {
   Heart,
   Home,
   ListMusic,
-  MoreHorizontal,
   PlusSquare,
   Radio,
   Search,
@@ -25,7 +24,8 @@ export type DesktopNavId =
   | 'playlists'
   | 'saved'
   | 'studio'
-  | 'profile';
+  | 'profile'
+  | 'settings';
 
 interface DesktopSidebarProps {
   activeNav: DesktopNavId;
@@ -197,23 +197,27 @@ export function DesktopSidebar({
         </nav>
       </div>
 
-      {/* Bottom Utility Links */}
+      {/* Bottom Utility Link */}
       <div className="mt-4 space-y-1 border-t border-white/[0.08] pt-3">
         <button
           type="button"
-          onClick={() => onSelectNav('profile')}
-          className="group flex w-full items-center gap-3.5 rounded-full px-3.5 py-[8px] text-[13.5px] text-[#E5E5EA]/90 transition-colors hover:bg-white/[0.05] hover:text-white"
+          onClick={() => onSelectNav('settings')}
+          aria-current={activeNav === 'settings' ? 'page' : undefined}
+          className={`group flex w-full items-center gap-3.5 rounded-full px-3.5 py-[9px] text-[14px] transition-all duration-150 ${
+            activeNav === 'settings'
+              ? 'border border-[#FF7A1A]/75 bg-[#FF7A1A]/[0.12] font-medium text-[#FF8A38] shadow-[0_0_20px_rgba(255,107,26,0.22),inset_0_1px_0_rgba(255,170,110,0.16)]'
+              : 'border border-transparent font-normal text-[#E5E5EA]/90 hover:bg-white/[0.05] hover:text-white'
+          }`}
         >
-          <Settings className="h-[19px] w-[19px] text-[#E5E5EA]/85 group-hover:text-white" strokeWidth={1.7} />
+          <Settings
+            strokeWidth={activeNav === 'settings' ? 1.9 : 1.7}
+            className={`h-[19px] w-[19px] shrink-0 transition-colors ${
+              activeNav === 'settings'
+                ? 'text-[#FF8A38] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
+                : 'text-[#E5E5EA]/85 group-hover:text-white'
+            }`}
+          />
           <span>Settings</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectNav('explore')}
-          className="group flex w-full items-center gap-3.5 rounded-full px-3.5 py-[8px] text-[13.5px] text-[#E5E5EA]/90 transition-colors hover:bg-white/[0.05] hover:text-white"
-        >
-          <MoreHorizontal className="h-[19px] w-[19px] text-[#E5E5EA]/85 group-hover:text-white" strokeWidth={1.8} />
-          <span>More</span>
         </button>
       </div>
     </aside>
