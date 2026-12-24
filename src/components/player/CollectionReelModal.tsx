@@ -37,6 +37,7 @@ export function CollectionReelModal() {
     openComments,
     openAddToPlaylist,
     recordShare,
+    recordView,
   } = usePlazzaData();
 
   const [activeIndex, setActiveIndex] = useState(0);
@@ -77,6 +78,23 @@ export function CollectionReelModal() {
   });
 
   const didInitScrollRef = useRef(false);
+  const countedWatchPostRef = useRef<string | null>(null);
+
+  // Count 1 view after > 1 second of watching the active video in the collection reel
+  useEffect(() => {
+    if (!feedOverride || !activePostId || !isPlaying) {
+      if (!feedOverride) countedWatchPostRef.current = null;
+      return;
+    }
+    if (countedWatchPostRef.current === activePostId) return;
+    const timer = window.setTimeout(() => {
+      if (countedWatchPostRef.current !== activePostId) {
+        countedWatchPostRef.current = activePostId;
+        void recordView(activePostId);
+      }
+    }, 1050);
+    return () => window.clearTimeout(timer);
+  }, [feedOverride, activePostId, isPlaying, recordView]);
 
   // Jump straight to the tapped video ONCE when opening the viewer (never re-snap to 0)
   useEffect(() => {

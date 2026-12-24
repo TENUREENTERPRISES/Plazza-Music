@@ -32,6 +32,7 @@ export function DesktopDiscoverView({
     openComments,
     openAddToPlaylist,
     recordShare,
+    recordView,
     deletePost,
   } = usePlazzaData();
 
@@ -334,6 +335,13 @@ export function DesktopDiscoverView({
     [deletePost],
   );
 
+  const handleRecordView = useCallback(
+    (postId: string) => {
+      void recordView(postId);
+    },
+    [recordView],
+  );
+
   const handleOpenProfile = useCallback(
     (artistId: string) => {
       onOpenProfile(artistId);
@@ -394,6 +402,7 @@ export function DesktopDiscoverView({
               onDelete={handleDeletePost}
               onOpenProfile={handleOpenProfile}
               onVideoReady={handleVideoReady}
+              onRecordView={handleRecordView}
             />
           );
         })}

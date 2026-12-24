@@ -37,6 +37,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     openNotifications,
     unreadNotificationsCount,
     recordShare,
+    recordView,
     deletePost,
     refreshCatalog,
   } = usePlazzaData();
@@ -317,6 +318,13 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     [recordShare],
   );
 
+  const handleRecordView = useCallback(
+    (postId: string) => {
+      void recordView(postId);
+    },
+    [recordView],
+  );
+
   const openCreator = useCallback(
     (artistId: string) => {
       setViewingArtistId(artistId);
@@ -540,6 +548,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 onDelete={handleDeletePost}
                 onOpenCreator={openCreator}
                 onVideoReady={handleVideoReady}
+                onRecordView={handleRecordView}
                 onPrevSlide={
                   idx > 0
                     ? () => scrollToIndex(idx - 1, 'smooth')

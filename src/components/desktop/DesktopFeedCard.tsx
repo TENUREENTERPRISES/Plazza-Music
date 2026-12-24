@@ -54,6 +54,7 @@ interface DesktopFeedCardProps {
   onDelete: (post: DesktopFeedPost) => void;
   onOpenProfile: (artistId: string) => void;
   onVideoReady: (postId: string, video: HTMLVideoElement) => void;
+  onRecordView?: (postId: string) => void;
 }
 
 export const DesktopFeedCard = memo(function DesktopFeedCard({
@@ -77,10 +78,28 @@ export const DesktopFeedCard = memo(function DesktopFeedCard({
   onDelete,
   onOpenProfile,
   onVideoReady,
+  onRecordView,
 }: DesktopFeedCardProps) {
   const hasVideo = isVideoUrl(post.mediaUrl);
   const progressFillRef = useRef<HTMLDivElement | null>(null);
   const staticProgressRef = useRef(0.24);
+  const countedWatchRef = useRef(false);
+
+  // Count exactly 1 view after > 1 second of active playback per watch session
+  useEffect(() => {
+    if (!isActive) {
+      countedWatchRef.current = false;
+      return;
+    }
+    if (!isPlaying || countedWatchRef.current || !onRecordView) return;
+    const timer = window.setTimeout(() => {
+      if (!countedWatchRef.current) {
+        countedWatchRef.current = true;
+        onRecordView(post.id);
+      }
+    }, 1050);
+    return () => window.clearTimeout(timer);
+  }, [isActive, isPlaying, post.id, onRecordView]);
 
   const setProgressScale = useCallback((ratio: number) => {
     const el = progressFillRef.current;

@@ -68,6 +68,7 @@ export interface DbPost {
   comments_count?: number;
   bookmarks_count?: number;
   shares_count?: number;
+  views_count?: number;
   views_label: string;
   object_position: string;
   tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
@@ -224,6 +225,7 @@ interface PlazzaDataContextValue {
     status: 'published' | 'scheduled' | 'draft' | 'private',
   ) => Promise<void>;
   recordShare: (postId: string) => Promise<void>;
+  recordView: (postId: string) => Promise<void>;
   ensureArtistProfile: (
     activeUser: User,
     displayName?: string,
@@ -710,6 +712,32 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     [interactions, session],
   );
 
+  const recordView = useCallback(async (postId: string) => {
+    setPosts((prev) =>
+      prev.map((p) => {
+        if (p.id !== postId) return p;
+        const nextCount = (p.views_count ?? 0) + 1;
+        const nextLabel =
+          nextCount >= 1_000_000
+            ? `${(nextCount / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+            : nextCount >= 1_000
+              ? `${(nextCount / 1_000).toFixed(1).replace(/\.0$/, '')}K`
+              : String(nextCount);
+        return {
+          ...p,
+          views_count: nextCount,
+          views_label: nextLabel,
+        };
+      }),
+    );
+
+    try {
+      await supabase.rpc('increment_post_view', { p_post_id: postId });
+    } catch {
+      // ignore transient view telemetry errors
+    }
+  }, []);
+
   const openEditProfile = useCallback(() => {
     if (!session?.user) {
       setAuthModalOpen(true);
@@ -1190,6 +1218,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         deletePost,
         updatePostStatus,
         recordShare,
+        recordView,
         ensureArtistProfile,
         updateArtistProfile,
         hasInteraction,

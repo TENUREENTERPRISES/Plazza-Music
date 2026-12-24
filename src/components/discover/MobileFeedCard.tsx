@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -59,6 +59,7 @@ interface MobileFeedCardProps {
   onDelete: (item: MobileFeedItem) => void;
   onOpenCreator: (artistId: string) => void;
   onVideoReady: (postId: string, video: HTMLVideoElement) => void;
+  onRecordView?: (postId: string) => void;
   onPrevSlide?: () => void;
   onNextSlide?: () => void;
 }
@@ -85,12 +86,30 @@ export const MobileFeedCard = memo(function MobileFeedCard({
   onDelete,
   onOpenCreator,
   onVideoReady,
+  onRecordView,
   onPrevSlide,
   onNextSlide,
 }: MobileFeedCardProps) {
   const [progress, setProgress] = useState(0);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const countedWatchRef = useRef(false);
   const hasVideo = isVideoUrl(item.mediaUrl);
+
+  // Count exactly 1 view after > 1 second of active playback per watch session
+  useEffect(() => {
+    if (!isActive) {
+      countedWatchRef.current = false;
+      return;
+    }
+    if (!isPlaying || countedWatchRef.current || !onRecordView) return;
+    const timer = window.setTimeout(() => {
+      if (!countedWatchRef.current) {
+        countedWatchRef.current = true;
+        onRecordView(item.id);
+      }
+    }, 1050);
+    return () => window.clearTimeout(timer);
+  }, [isActive, isPlaying, item.id, onRecordView]);
 
   const handleSectionRef = useCallback(
     (el: HTMLElement | null) => {
