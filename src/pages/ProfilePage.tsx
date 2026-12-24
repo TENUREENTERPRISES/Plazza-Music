@@ -220,10 +220,10 @@ export function ProfilePage({
         isLight ? 'bg-[#F6F6F8] text-[#111115]' : 'bg-[#09090B] text-white'
       }`}
     >
-      {/* Blurred Concert / Custom Banner Backdrop (behind header & avatar only) */}
+      {/* Fixed Banner Backdrop (ends just above Following/Followers/Releases, stays fixed on scroll) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[185px] overflow-hidden"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[248px] overflow-hidden"
       >
         <img
           src={profileView.bannerUrl}
