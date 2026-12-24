@@ -13,6 +13,7 @@ import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { SectionHeader } from '../ui/SectionHeader';
 import { MediaThumb } from '../ui/MediaThumb';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
+import { formatCompactCount } from '../../lib/formatCount';
 
 interface DesktopStudioViewProps {
   onNavigate: (tab: TabId) => void;
@@ -350,8 +351,8 @@ export function DesktopStudioView(_props: DesktopStudioViewProps) {
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[
                 { label: 'Published Videos', value: String(studioItems.length) },
-                { label: 'Followers', value: String(currentArtist?.followers_count ?? 0) },
-                { label: 'Total Likes', value: String(totalLikes) },
+                { label: 'Followers', value: formatCompactCount(currentArtist?.followers_count ?? 0) },
+                { label: 'Total Likes', value: formatCompactCount(totalLikes) },
                 { label: 'Comments & Shares', value: String(totalComments + totalShares) },
               ].map((stat) => (
                 <div

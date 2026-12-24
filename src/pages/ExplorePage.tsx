@@ -27,6 +27,7 @@ import { MediaThumb } from '../components/ui/MediaThumb';
 import { VerifiedBadge } from '../components/ui/VerifiedBadge';
 import { openReportContentModal } from '../components/report/ReportContentModal';
 import { usePlazzaData } from '../context/PlazzaDataContext';
+import { formatCompactCount } from '../lib/formatCount';
 
 interface ExplorePageProps {
   onNavigate: (tab: TabId) => void;
@@ -123,9 +124,13 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
         genre: a.genre,
         verified: a.verified,
         avatarUrl: a.avatar_url,
+        followersNum:
+          typeof a.followers_count === 'number' && a.followers_count >= 0
+            ? a.followers_count
+            : parseInt((a.followers_label || '0').replace(/[^0-9]/g, ''), 10) || 0,
         followers:
           typeof a.followers_count === 'number' && a.followers_count > 0
-            ? String(a.followers_count)
+            ? formatCompactCount(a.followers_count)
             : a.followers_label,
       })),
     [dbArtists],
@@ -239,7 +244,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
     }
 
     const enriched = allArtists.map((a) => {
-      const followersNum = parseInt(a.followers.replace(/[^0-9]/g, ''), 10) || 0;
+      const followersNum = a.followersNum;
       const totalLikes = likesByArtist.get(a.id) ?? 0;
       const totalViews = viewsByArtist.get(a.id) ?? 0;
       const postCount = postsByArtist.get(a.id) ?? 0;
@@ -741,8 +746,8 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
                         )}
                       </div>
                       <p className="mt-0.5 truncate text-[11.5px] text-[#9A9AA4]">
-                        {artist.handle} · {artist.followersNum} followers ·{' '}
-                        {artist.totalLikes} likes
+                        {artist.handle} · {formatCompactCount(artist.followersNum)} followers ·{' '}
+                        {formatCompactCount(artist.totalLikes)} likes
                       </p>
                     </div>
                     {!isOwn && (

@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ProfileTabId, TabId } from '../../types/plazza';
+import { formatCompactCount } from '../../lib/formatCount';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { SectionHeader } from '../ui/SectionHeader';
@@ -99,7 +100,7 @@ export function DesktopProfileView({
         handle: viewedArtist!.handle,
         verified: viewedArtist!.verified,
         avatarUrl: viewedArtist!.avatar_url,
-        followers: String(viewedArtist!.followers_count ?? 0),
+        followers: formatCompactCount(viewedArtist!.followers_count ?? 0),
         following: String(viewedArtist!.following_count),
         releases: String(myUploadedPosts.length),
         bioLine1: viewedArtist!.bio_line_1 || 'Creator on PLAZZA Music.',
@@ -113,7 +114,7 @@ export function DesktopProfileView({
           handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
           verified: currentArtist?.verified ?? false,
           avatarUrl: currentArtist?.avatar_url || '/images/plazza-icon.png',
-          followers: String(currentArtist?.followers_count ?? 0),
+          followers: formatCompactCount(currentArtist?.followers_count ?? 0),
           following: String(
             currentArtist?.following_count ?? getInteractionCount('artist', 'follow'),
           ),

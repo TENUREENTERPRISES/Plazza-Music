@@ -19,6 +19,7 @@ import { SectionHeader } from '../ui/SectionHeader';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { MediaThumb } from '../ui/MediaThumb';
 import { supabase } from '../../lib/supabase';
+import { formatCompactCount } from '../../lib/formatCount';
 import {
   usePlazzaData,
   type DbArtist,
@@ -159,7 +160,7 @@ export function DesktopExploreView({
           avatarUrl: a.avatar_url,
           followers:
             typeof a.followers_count === 'number' && a.followers_count > 0
-              ? String(a.followers_count)
+              ? formatCompactCount(a.followers_count)
               : a.followers_label,
         });
       }
