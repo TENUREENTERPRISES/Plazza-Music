@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   BarChart2,
+  Camera,
+  CheckCircle2,
+  FileText,
   Headphones,
   Link2,
   ListMusic,
@@ -17,6 +20,7 @@ import { ArtistAvatar } from '../components/ui/ArtistAvatar';
 import { VerifiedBadge } from '../components/ui/VerifiedBadge';
 import { MediaThumb } from '../components/ui/MediaThumb';
 import { usePlazzaData } from '../context/PlazzaDataContext';
+import { getProfileSetupStatus } from '../lib/profileSetup';
 
 interface ProfilePageProps {
   onNavigate: (tab: TabId) => void;
@@ -198,6 +202,74 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
       />
 
       <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-5">
+        {/* New Account Setup Prompt */}
+        {!isViewingOther &&
+          isSignedIn &&
+          (() => {
+            const setup = getProfileSetupStatus(currentArtist);
+            if (!setup.needsSetup) return null;
+            return (
+              <div className="mb-4 mt-1 rounded-2xl border border-[#FF7A1A]/55 bg-gradient-to-br from-[#2A1408]/95 via-[#171110] to-[#111115] p-4 shadow-[0_0_24px_rgba(255,107,26,0.16)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FF8A38]">
+                      Account Setup
+                    </p>
+                    <h3 className="font-display mt-0.5 text-[16px] font-bold text-white">
+                      Finish setting up your profile
+                    </h3>
+                    <p className="mt-0.5 text-[12px] text-[#C8C8D0]">
+                      Add a profile picture and bio so people can discover you on PLAZZA.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  <div className="flex items-center gap-2.5 text-[12.5px]">
+                    {setup.hasCustomPfp ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <Camera className="h-4 w-4 shrink-0 text-[#FF8A38]" />
+                    )}
+                    <span
+                      className={
+                        setup.hasCustomPfp
+                          ? 'text-[#9A9AA4] line-through'
+                          : 'font-medium text-white'
+                      }
+                    >
+                      Add a profile picture
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[12.5px]">
+                    {setup.hasCustomBio ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <FileText className="h-4 w-4 shrink-0 text-[#FF8A38]" />
+                    )}
+                    <span
+                      className={
+                        setup.hasCustomBio
+                          ? 'text-[#9A9AA4] line-through'
+                          : 'font-medium text-white'
+                      }
+                    >
+                      Write your bio
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openEditProfile}
+                  className="mt-3.5 w-full rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] py-2 text-[13px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
+                >
+                  Complete Profile
+                </button>
+              </div>
+            );
+          })()}
+
         {/* Profile Identity Row */}
         <div className="flex items-center gap-4 pt-1">
           <ArtistAvatar

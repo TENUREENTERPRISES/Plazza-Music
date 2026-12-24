@@ -33,6 +33,7 @@ interface DesktopSidebarProps {
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
   onSelectNav: (nav: DesktopNavId) => void;
+  profileBadge?: boolean;
 }
 
 interface SidebarItemConfig {
@@ -64,10 +65,12 @@ function SidebarRow({
   item,
   isActive,
   onClick,
+  showRedDot = false,
 }: {
   item: SidebarItemConfig;
   isActive: boolean;
   onClick: () => void;
+  showRedDot?: boolean;
 }) {
   const Icon = item.icon;
   return (
@@ -81,14 +84,22 @@ function SidebarRow({
           : 'border border-transparent font-normal text-[#E5E5EA]/90 hover:bg-white/[0.05] hover:text-white'
       }`}
     >
-      <Icon
-        strokeWidth={isActive ? 1.9 : 1.7}
-        className={`h-[19px] w-[19px] shrink-0 transition-colors ${
-          isActive
-            ? 'text-[#FF8A38] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
-            : 'text-[#E5E5EA]/85 group-hover:text-white'
-        }`}
-      />
+      <span className="relative shrink-0">
+        <Icon
+          strokeWidth={isActive ? 1.9 : 1.7}
+          className={`h-[19px] w-[19px] transition-colors ${
+            isActive
+              ? 'text-[#FF8A38] drop-shadow-[0_0_8px_rgba(255,122,26,0.55)]'
+              : 'text-[#E5E5EA]/85 group-hover:text-white'
+          }`}
+        />
+        {showRedDot && (
+          <span
+            aria-label="Finish setting up your profile"
+            className="absolute -right-1 -top-0.5 h-[8px] w-[8px] rounded-full bg-red-500 ring-2 ring-[#060607] shadow-[0_0_8px_rgba(239,68,68,0.9)]"
+          />
+        )}
+      </span>
       <span className="truncate leading-none">{item.label}</span>
     </button>
   );
@@ -100,6 +111,7 @@ export function DesktopSidebar({
   onSearchChange,
   onSearchSubmit,
   onSelectNav,
+  profileBadge = false,
 }: DesktopSidebarProps) {
   return (
     <aside className="relative z-20 flex h-full w-[244px] shrink-0 flex-col justify-between px-5 pb-6 pt-5">
@@ -190,6 +202,7 @@ export function DesktopSidebar({
                 key={item.id}
                 item={item}
                 isActive={activeNav === item.id}
+                showRedDot={item.id === 'profile' && profileBadge}
                 onClick={() => onSelectNav(item.id)}
               />
             ))}

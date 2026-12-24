@@ -5,6 +5,7 @@ import type { TabId } from '../../types/plazza';
 interface BottomNavProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
+  profileBadge?: boolean;
 }
 
 const NAV_ITEMS: {
@@ -19,7 +20,11 @@ const NAV_ITEMS: {
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
-export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
+export function BottomNav({
+  activeTab,
+  onSelectTab,
+  profileBadge = false,
+}: BottomNavProps) {
   return (
     <nav
       aria-label="Primary navigation"
@@ -47,15 +52,23 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
                     'radial-gradient(circle, rgba(251, 126, 28, 0.34) 0%, rgba(251, 126, 28, 0) 72%)',
                 }}
               />
-              <Icon
-                strokeWidth={isActive ? 2.1 : 1.75}
-                fill={isActive && id === 'discover' ? '#FB7E1C' : 'none'}
-                className={`relative z-10 h-[21px] w-[21px] transition-all duration-200 ease-out ${
-                  isActive
-                    ? 'scale-105 text-[#FB7E1C] drop-shadow-[0_0_8px_rgba(251,126,28,0.45)]'
-                    : 'text-[#E5E5EA]/85 group-hover:text-white'
-                }`}
-              />
+              <span className="relative z-10 flex items-center justify-center">
+                <Icon
+                  strokeWidth={isActive ? 2.1 : 1.75}
+                  fill={isActive && id === 'discover' ? '#FB7E1C' : 'none'}
+                  className={`h-[21px] w-[21px] transition-all duration-200 ease-out ${
+                    isActive
+                      ? 'scale-105 text-[#FB7E1C] drop-shadow-[0_0_8px_rgba(251,126,28,0.45)]'
+                      : 'text-[#E5E5EA]/85 group-hover:text-white'
+                  }`}
+                />
+                {id === 'profile' && profileBadge && (
+                  <span
+                    aria-label="Finish setting up your profile"
+                    className="absolute -right-1 -top-0.5 h-[9px] w-[9px] rounded-full bg-red-500 ring-2 ring-[#141418] shadow-[0_0_8px_rgba(239,68,68,0.9)]"
+                  />
+                )}
+              </span>
               <span
                 className={`relative z-10 text-[10.5px] font-medium tracking-[-0.01em] transition-colors duration-200 ease-out ${
                   isActive ? 'text-[#FB7E1C]' : 'text-[#A4A4AE] group-hover:text-white'

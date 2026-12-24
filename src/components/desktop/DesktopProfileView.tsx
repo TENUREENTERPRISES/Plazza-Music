@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   BarChart2,
   Bookmark,
+  Camera,
+  CheckCircle2,
+  FileText,
   Headphones,
   Heart,
   Link2,
@@ -19,6 +22,7 @@ import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { SectionHeader } from '../ui/SectionHeader';
 import { MediaThumb } from '../ui/MediaThumb';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
+import { getProfileSetupStatus } from '../../lib/profileSetup';
 
 interface DesktopProfileViewProps {
   initialTab?: ProfileTabId;
@@ -329,6 +333,63 @@ export function DesktopProfileView({
         )}
 
         {/* Section Tabs */}
+        {!isViewingOther &&
+          isSignedIn &&
+          (() => {
+            const setup = getProfileSetupStatus(currentArtist);
+            if (!setup.needsSetup) return null;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#FF7A1A]/55 bg-gradient-to-r from-[#2A1408]/95 via-[#161110] to-[#111115] px-5 py-4 shadow-[0_0_24px_rgba(255,107,26,0.16)]">
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FF8A38]">
+                    Finish setting up your account
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 text-[13px]">
+                    <span className="inline-flex items-center gap-1.5">
+                      {setup.hasCustomPfp ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                      ) : (
+                        <Camera className="h-4 w-4 text-[#FF8A38]" />
+                      )}
+                      <span
+                        className={
+                          setup.hasCustomPfp
+                            ? 'text-[#9A9AA4] line-through'
+                            : 'font-medium text-white'
+                        }
+                      >
+                        Add a profile picture
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      {setup.hasCustomBio ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                      ) : (
+                        <FileText className="h-4 w-4 text-[#FF8A38]" />
+                      )}
+                      <span
+                        className={
+                          setup.hasCustomBio
+                            ? 'text-[#9A9AA4] line-through'
+                            : 'font-medium text-white'
+                        }
+                      >
+                        Write your bio
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={openEditProfile}
+                  className="rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] px-5 py-2 text-[13px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
+                >
+                  Complete Profile
+                </button>
+              </div>
+            );
+          })()}
+
         <div className="flex flex-wrap items-center gap-2">
           {PROFILE_TABS.map((tab) => {
             const isActive = activeTab === tab.id;

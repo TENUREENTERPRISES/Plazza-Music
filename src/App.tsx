@@ -30,6 +30,7 @@ import { StudioPage } from './pages/StudioPage';
 import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { getProfileSetupStatus } from './lib/profileSetup';
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -69,6 +70,9 @@ export function App() {
     connected,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
+  const needsProfileSetup = Boolean(
+    user && getProfileSetupStatus(currentArtist).needsSetup,
+  );
 
   // Stop & mute all videos whenever switching tabs/pages or leaving the browser tab
   useEffect(() => {
@@ -144,6 +148,7 @@ export function App() {
     else if (tab === 'studio') setDesktopNav('studio');
     else if (tab === 'live') setDesktopNav('live');
     else if (tab === 'profile') {
+      setViewingArtistId(null);
       setProfileInitialTab('content');
       setDesktopNav('profile');
     } else if (tab === 'settings') {
@@ -186,6 +191,7 @@ export function App() {
             <BottomNav
               activeTab={activeTab}
               onSelectTab={handleMobileNavigate}
+              profileBadge={needsProfileSetup}
             />
           </MobileShell>
         </div>
@@ -254,6 +260,7 @@ export function App() {
           onSearchChange={setDesktopSearch}
           onSearchSubmit={() => handleDesktopSelect('explore')}
           onSelectNav={handleDesktopSelect}
+          profileBadge={needsProfileSetup}
         />
 
         {/* Top-Right Floating Profile & Bell Controls */}
