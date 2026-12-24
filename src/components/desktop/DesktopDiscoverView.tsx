@@ -9,6 +9,7 @@ import {
 } from '../../lib/videoAutoplay';
 import { useFeedSnapObserver } from '../../hooks/useFeedSnapObserver';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
+import { formatCompactCount } from '../../lib/formatCount';
 
 interface DesktopDiscoverViewProps {
   feedMode: 'for-you' | 'following';
@@ -71,19 +72,19 @@ export function DesktopDiscoverView({
         mediaUrl: p.media_url,
         likes:
           typeof p.likes_count === 'number' && (p.likes_count > 0 || !isSeeded)
-            ? String(p.likes_count)
+            ? formatCompactCount(p.likes_count)
             : p.likes_label,
         comments:
           typeof p.comments_count === 'number' && (p.comments_count > 0 || !isSeeded)
-            ? String(p.comments_count)
+            ? formatCompactCount(p.comments_count)
             : p.comments_label,
         bookmarks:
           typeof p.bookmarks_count === 'number' && (p.bookmarks_count > 0 || !isSeeded)
-            ? String(p.bookmarks_count)
+            ? formatCompactCount(p.bookmarks_count)
             : p.bookmarks_label,
         shares:
           typeof p.shares_count === 'number' && (p.shares_count > 0 || !isSeeded)
-            ? String(p.shares_count)
+            ? formatCompactCount(p.shares_count)
             : p.shares_label,
         tags: Array.isArray(p.tags) ? p.tags : [],
         isOwnPost: Boolean(

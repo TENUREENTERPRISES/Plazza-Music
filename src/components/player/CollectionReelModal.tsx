@@ -12,6 +12,7 @@ import {
 import { isVideoUrl } from '../ui/MediaThumb';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
+import { formatCompactCount } from '../../lib/formatCount';
 import {
   playVideoAutomatically,
   subscribeAudioUnlock,
@@ -302,7 +303,7 @@ export function CollectionReelModal() {
                       strokeWidth={1.9}
                     />
                     <span className="text-[11px] font-medium text-white">
-                      {post.likes_count ?? 0}
+                      {formatCompactCount(post.likes_count ?? 0)}
                     </span>
                   </button>
 

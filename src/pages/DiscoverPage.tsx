@@ -12,6 +12,7 @@ import {
 } from '../lib/videoAutoplay';
 import { useFeedSnapObserver } from '../hooks/useFeedSnapObserver';
 import { usePlazzaData } from '../context/PlazzaDataContext';
+import { formatCompactCount } from '../lib/formatCount';
 
 interface DiscoverPageProps {
   onNavigate: (tab: TabId) => void;
@@ -84,15 +85,15 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
         trackTitle: p.track_title || p.title,
         likes:
           typeof p.likes_count === 'number' && (p.likes_count > 0 || !isSeeded)
-            ? String(p.likes_count)
+            ? formatCompactCount(p.likes_count)
             : p.likes_label,
         comments:
           typeof p.comments_count === 'number' && (p.comments_count > 0 || !isSeeded)
-            ? String(p.comments_count)
+            ? formatCompactCount(p.comments_count)
             : p.comments_label,
         shares:
           typeof p.shares_count === 'number' && (p.shares_count > 0 || !isSeeded)
-            ? String(p.shares_count)
+            ? formatCompactCount(p.shares_count)
             : p.shares_label,
         isOwnPost: Boolean(
           userId && (p.artist_id === userId || p.owner_user_id === userId),
