@@ -204,7 +204,7 @@ export function HallOfFamePage({
                 <div className="relative mb-0.5 flex items-center justify-center">
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute h-[92px] w-[92px] rounded-full opacity-60 blur-2xl"
+                    className="pointer-events-none absolute h-[118px] w-[118px] rounded-full opacity-60 blur-2xl"
                     style={{
                       background:
                         'radial-gradient(circle, rgba(255,196,68,0.65) 0%, rgba(255,122,26,0.22) 55%, transparent 78%)',
@@ -213,7 +213,7 @@ export function HallOfFamePage({
                   <img
                     src="/images/plazza-hall-of-fame-emblem.png"
                     alt="PLAZZA Hall of Fame 100 Emblem"
-                    className="relative z-10 h-[96px] w-[96px] object-contain drop-shadow-[0_6px_22px_rgba(255,180,45,0.55)] sm:h-[112px] sm:w-[112px]"
+                    className="relative z-10 h-[120px] w-[120px] object-contain drop-shadow-[0_6px_24px_rgba(255,180,45,0.55)] sm:h-[140px] sm:w-[140px]"
                   />
                 </div>
                 <h1 className="font-display bg-gradient-to-b from-white via-[#FFF4DF] to-[#FF9F50] bg-clip-text text-[27px] font-extrabold leading-tight tracking-[-0.025em] text-transparent sm:text-[34px]">
