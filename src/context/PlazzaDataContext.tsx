@@ -34,6 +34,7 @@ export interface DbArtist {
   verified: boolean;
   genre: string;
   avatar_url: string;
+  banner_url?: string | null;
   followers_label: string;
   followers_count?: number;
   following_count: number;
@@ -240,6 +241,7 @@ interface PlazzaDataContextValue {
     link_label?: string;
     genre?: string;
     avatar_url?: string;
+    banner_url?: string;
   }) => Promise<void>;
   hasInteraction: (
     entityType: InteractionEntityType,
@@ -766,6 +768,7 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
       link_label?: string;
       genre?: string;
       avatar_url?: string;
+      banner_url?: string;
     }) => {
       if (!session?.user) {
         setAuthModalOpen(true);

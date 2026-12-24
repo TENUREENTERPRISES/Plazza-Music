@@ -88,6 +88,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
         handle: viewedArtist!.handle,
         verified: viewedArtist!.verified,
         avatarUrl: viewedArtist!.avatar_url,
+        bannerUrl: viewedArtist!.banner_url || '/images/live-concert.jpg',
         followers: String(viewedArtist!.followers_count ?? 0),
         following: String(viewedArtist!.following_count),
         releases: String(myPosts.length),
@@ -101,6 +102,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           handle: currentArtist?.handle || `@${user!.email?.split('@')[0] || 'artist'}`,
           verified: currentArtist?.verified ?? false,
           avatarUrl: currentArtist?.avatar_url || '/images/plazza-icon.png',
+          bannerUrl: currentArtist?.banner_url || '/images/live-concert.jpg',
           followers: String(currentArtist?.followers_count ?? 0),
           following: String(
             currentArtist?.following_count ?? getInteractionCount('artist', 'follow'),
@@ -115,6 +117,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
           handle: 'Sign in to view your profile',
           verified: false,
           avatarUrl: '/images/plazza-icon.png',
+          bannerUrl: '/images/live-concert.jpg',
           followers: '0',
           following: '0',
           releases: '0',
@@ -183,9 +186,13 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
         className="pointer-events-none absolute inset-x-0 top-0 h-[275px] overflow-hidden"
       >
         <img
-          src="/images/live-concert.jpg"
+          src={profileView.bannerUrl}
           alt=""
-          className="h-full w-full scale-105 object-cover object-center opacity-55 grayscale brightness-[0.5] contrast-125 blur-[2px]"
+          className={`h-full w-full scale-105 object-cover object-center ${
+            profileView.bannerUrl === '/images/live-concert.jpg'
+              ? 'opacity-55 grayscale brightness-[0.5] contrast-125 blur-[2px]'
+              : 'opacity-75 brightness-[0.75]'
+          }`}
         />
         {/* Left spotlight beam */}
         <div

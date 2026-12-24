@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Camera, Loader2, X } from 'lucide-react';
+import { Camera, ImagePlus, Loader2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 const GENRE_OPTIONS = ['Pop', 'Indie', 'R&B', 'Rap', 'Rock', 'Acoustic', 'Electronic'];
+
+const BANNER_PRESETS = [
+  { label: 'Concert', url: '/images/live-concert.jpg' },
+  { label: 'Stage', url: '/images/kairo-desktop-live.jpg' },
+  { label: 'Skyline', url: '/images/skyline-silhouette.jpg' },
+  { label: 'Studio', url: '/images/studio-mic.jpg' },
+];
 
 export function EditProfileModal() {
   const {
@@ -22,6 +29,8 @@ export function EditProfileModal() {
   const [linkLabel, setLinkLabel] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [bannerUrl, setBannerUrl] = useState('');
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +44,8 @@ export function EditProfileModal() {
     setLinkLabel(currentArtist?.link_label || '');
     setAvatarUrl(currentArtist?.avatar_url || '/images/kairo-discover.jpg');
     setAvatarFile(null);
+    setBannerUrl(currentArtist?.banner_url || '/images/live-concert.jpg');
+    setBannerFile(null);
     setError(null);
   }, [editProfileModalOpen, currentArtist, user]);
 
@@ -49,6 +60,18 @@ export function EditProfileModal() {
     }
     setAvatarFile(file);
     setAvatarUrl(URL.createObjectURL(file));
+    setError(null);
+  };
+
+  const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setError('Banner image must be under 8 MB.');
+      return;
+    }
+    setBannerFile(file);
+    setBannerUrl(URL.createObjectURL(file));
     setError(null);
   };
 
@@ -75,6 +98,23 @@ export function EditProfileModal() {
         finalAvatarUrl = pubData.publicUrl;
       }
 
+      let finalBannerUrl = bannerUrl || '/images/live-concert.jpg';
+      if (bannerFile) {
+        const ext = bannerFile.name.split('.').pop() || 'jpg';
+        const path = `${user.id}/banner-${Date.now()}.${ext}`;
+        const { error: uploadError } = await supabase.storage
+          .from('plazza-videos')
+          .upload(path, bannerFile, {
+            contentType: bannerFile.type || 'image/jpeg',
+            upsert: true,
+          });
+        if (uploadError) throw uploadError;
+        const { data: pubData } = supabase.storage
+          .from('plazza-videos')
+          .getPublicUrl(path);
+        finalBannerUrl = pubData.publicUrl;
+      }
+
       const formattedHandle = handle.trim().startsWith('@')
         ? handle.trim().toLowerCase()
         : `@${handle.trim().toLowerCase()}`;
@@ -88,6 +128,7 @@ export function EditProfileModal() {
         bio_line_2: bioLine2.trim(),
         link_label: linkLabel.trim(),
         avatar_url: finalAvatarUrl,
+        banner_url: finalBannerUrl,
       });
 
       setEditProfileModalOpen(false);
@@ -127,6 +168,63 @@ export function EditProfileModal() {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+          {/* Profile Banner Picker & Upload */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[12px] font-medium text-white">Profile Banner</p>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#18181D] px-3 py-1 text-[11.5px] font-medium text-[#E5E5EA] hover:border-[#FF7A1A]/60 hover:text-white">
+                <ImagePlus className="h-3.5 w-3.5 text-[#FF8A38]" />
+                <span>Upload Photo</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleBannerChange}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <div className="relative h-[84px] w-full overflow-hidden rounded-xl border border-white/[0.12] bg-[#18181D]">
+              <img
+                src={bannerUrl || '/images/live-concert.jpg'}
+                alt="Profile banner preview"
+                className="h-full w-full object-cover object-center"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"
+              />
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {BANNER_PRESETS.map((preset) => {
+                const selected = !bannerFile && bannerUrl === preset.url;
+                return (
+                  <button
+                    key={preset.url}
+                    type="button"
+                    onClick={() => {
+                      setBannerFile(null);
+                      setBannerUrl(preset.url);
+                    }}
+                    className={`relative h-[42px] overflow-hidden rounded-lg border transition-all ${
+                      selected
+                        ? 'border-[#FF7A1A] ring-1 ring-[#FF7A1A]'
+                        : 'border-white/[0.12] opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={preset.url}
+                      alt={preset.label}
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-black/65 py-0.5 text-[9.5px] font-medium text-white">
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Avatar Upload */}
           <div className="flex items-center gap-4">
             <label className="group relative h-[74px] w-[74px] shrink-0 cursor-pointer overflow-hidden rounded-full border-2 border-[#FF7A1A]/80 shadow-[0_0_18px_rgba(255,107,26,0.3)]">
