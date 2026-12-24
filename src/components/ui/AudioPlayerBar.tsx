@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import {
   Heart,
   Music2,
@@ -18,6 +18,7 @@ interface AudioPlayerBarProps {
   onToggleLike?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
+  onSeek?: (fraction: number) => void;
   progress?: number;
 }
 
@@ -31,9 +32,24 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
   onToggleLike,
   onPrev,
   onNext,
+  onSeek,
   progress = 0.35,
 }: AudioPlayerBarProps) {
-  const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const seekFromClientX = useCallback(
+    (clientX: number) => {
+      if (!onSeek || !trackRef.current) return;
+      const rect = trackRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      onSeek(fraction);
+    },
+    [onSeek],
+  );
+
+  const pct = Math.max(0, Math.min(100, progress * 100));
 
   return (
     <div className="plazza-liquid-glass w-full rounded-[22px] px-3.5 pb-3 pt-3">
@@ -125,12 +141,54 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
         </div>
       </div>
 
-      {/* Rounded Orange Playback Progress Bar */}
-      <div className="mt-2.5 h-[3.5px] w-full overflow-hidden rounded-full bg-[#353432]/85">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-[#F65F00] to-[#FF7A1A] transition-[width] duration-150"
-          style={{ width: `${pct}%` }}
-        />
+      {/* Interactive Scrubbable Orange Playback Progress Bar */}
+      <div
+        ref={trackRef}
+        role="slider"
+        aria-label="Seek video playback"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        onPointerDown={(e) => {
+          if (!onSeek) return;
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragging(true);
+          seekFromClientX(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (!dragging) return;
+          e.stopPropagation();
+          seekFromClientX(e.clientX);
+        }}
+        onPointerUp={(e) => {
+          if (!dragging) return;
+          e.stopPropagation();
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          setDragging(false);
+        }}
+        onPointerCancel={() => setDragging(false)}
+        className={`mt-1.5 py-1.5 ${onSeek ? 'cursor-pointer touch-none' : ''}`}
+      >
+        <div className="relative h-[3.5px] w-full rounded-full bg-[#353432]/85">
+          <div
+            className={`h-full rounded-full bg-gradient-to-r from-[#F65F00] to-[#FF7A1A] ${
+              dragging ? '' : 'transition-[width] duration-100'
+            }`}
+            style={{ width: `${pct}%` }}
+          />
+          {onSeek && (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)] transition-all ${
+                dragging ? 'h-3 w-3 opacity-100' : 'h-2 w-2 opacity-90'
+              }`}
+              style={{ left: `${pct}%` }}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

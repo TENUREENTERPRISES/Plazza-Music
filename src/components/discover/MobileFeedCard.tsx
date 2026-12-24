@@ -1,4 +1,4 @@
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -89,6 +89,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
   onNextSlide,
 }: MobileFeedCardProps) {
   const [progress, setProgress] = useState(0);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const hasVideo = isVideoUrl(item.mediaUrl);
 
   const handleSectionRef = useCallback(
@@ -100,10 +101,18 @@ export const MobileFeedCard = memo(function MobileFeedCard({
 
   const handleVideoRef = useCallback(
     (el: HTMLVideoElement | null) => {
+      localVideoRef.current = el;
       onVideoRef(item.id, el);
     },
     [onVideoRef, item.id],
   );
+
+  const handleSeek = useCallback((fraction: number) => {
+    const vid = localVideoRef.current;
+    if (!vid || !Number.isFinite(vid.duration) || vid.duration <= 0) return;
+    vid.currentTime = Math.max(0, Math.min(vid.duration, fraction * vid.duration));
+    setProgress(fraction);
+  }, []);
 
   const handleVideoReady = useCallback(
     (e: React.SyntheticEvent<HTMLVideoElement>) => {
@@ -392,6 +401,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             onToggleLike={() => onToggleLike(item.id)}
             onPrev={onPrevSlide}
             onNext={onNextSlide}
+            onSeek={hasVideo ? handleSeek : undefined}
           />
         </div>
 
