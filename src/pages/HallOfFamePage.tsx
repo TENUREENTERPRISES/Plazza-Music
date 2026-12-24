@@ -4,7 +4,6 @@ import {
   Crown,
   Eye,
   Heart,
-  Sparkles,
   Trophy,
   User,
 } from 'lucide-react';
@@ -186,40 +185,37 @@ export function HallOfFamePage({
       {/* Scrollable Page Content */}
       <div className="no-scrollbar relative z-10 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[680px] px-4 pb-14">
-          {/* Top Navigation Bar */}
-          <header className="safe-pt flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('explore')}
-              aria-label="Back to Explore"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white backdrop-blur-md transition-transform hover:bg-white/10 active:scale-95"
-            >
-              <ArrowLeft className="h-5 w-5" strokeWidth={2.1} />
-            </button>
+          {/* Top Navigation Bar + Compact Hero Title */}
+          <header className="safe-pt pt-1">
+            <div className="relative flex items-start justify-center">
+              <button
+                type="button"
+                onClick={() => onNavigate('explore')}
+                aria-label="Back to Explore"
+                className="absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.14] bg-black/55 text-white backdrop-blur-md transition-transform hover:bg-white/10 active:scale-95"
+              >
+                <ArrowLeft className="h-4.5 w-4.5" strokeWidth={2.1} />
+              </button>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.2)]">
-              <Sparkles className="h-3 w-3" />
-              <span>Top 100</span>
-            </span>
-
-            <div className="w-10" />
+              <div className="flex flex-col items-center text-center">
+                <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/40 bg-gradient-to-br from-amber-300/25 via-[#FF7A1A]/30 to-[#F25C05]/20 shadow-[0_0_24px_rgba(255,153,36,0.4)]">
+                  <Trophy
+                    className="h-4.5 w-4.5 text-amber-300"
+                    strokeWidth={2}
+                  />
+                </div>
+                <h1 className="font-display bg-gradient-to-b from-white via-[#FFF5E4] to-[#FFAE6B] bg-clip-text text-[26px] font-extrabold leading-tight tracking-[-0.025em] text-transparent sm:text-[32px]">
+                  PLAZZA Hall of Fame
+                </h1>
+                <p className="mt-0.5 text-[12px] text-[#B8B8C4]">
+                  The top 100 most iconic creators on PLAZZA Music
+                </p>
+              </div>
+            </div>
           </header>
 
-          {/* Hero Title */}
-          <div className="mt-4 text-center">
-            <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-300/25 via-[#FF7A1A]/30 to-[#F25C05]/20 shadow-[0_0_28px_rgba(255,153,36,0.4)]">
-              <Trophy className="h-5 w-5 text-amber-300" strokeWidth={2} />
-            </div>
-            <h1 className="font-display bg-gradient-to-b from-white via-[#FFF5E4] to-[#FFAE6B] bg-clip-text text-[28px] font-extrabold leading-tight tracking-[-0.025em] text-transparent sm:text-[34px]">
-              PLAZZA Hall of Fame
-            </h1>
-            <p className="mt-1 text-[12.5px] text-[#B8B8C4]">
-              The top 100 most iconic creators on PLAZZA Music
-            </p>
-          </div>
-
           {/* Metric Switcher Pill */}
-          <div className="mx-auto mt-5 grid max-w-[340px] grid-cols-3 gap-1 rounded-full border border-white/[0.12] bg-[#121216]/85 p-1 backdrop-blur-xl">
+          <div className="mx-auto mt-3.5 grid max-w-[340px] grid-cols-3 gap-1 rounded-full border border-white/[0.12] bg-[#121216]/85 p-1 backdrop-blur-xl">
             {(
               [
                 { id: 'followers', label: 'Followers', icon: User },
@@ -249,7 +245,7 @@ export function HallOfFamePage({
           {/* TOP 3 PEDESTAL STAGE: 3rd on LEFT, 1st in CENTER (top), 2nd on RIGHT */}
           <section
             aria-label="Top 3 Hall of Fame Pedestals"
-            className="relative mt-7 px-1 pb-2 pt-3"
+            className="relative mt-4 px-1 pb-2 pt-2"
           >
             {/* Stage floor reflection */}
             <div
