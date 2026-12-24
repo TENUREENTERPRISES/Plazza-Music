@@ -1,11 +1,13 @@
 import { memo, useCallback, useState } from 'react';
 import {
+  ChevronDown,
   ChevronUp,
   Heart,
   ListPlus,
   MessageCircleMore,
   MoreHorizontal,
   Music2,
+  Pause,
   Play,
   Send,
   Sparkles,
@@ -47,6 +49,8 @@ interface MobileFeedCardProps {
   onVideoRef: (postId: string, el: HTMLVideoElement | null) => void;
   onToggleVideoPlay: (postId: string, hasVideo: boolean) => void;
   onTogglePlayButton: () => void;
+  playerCollapsed?: boolean;
+  onTogglePlayerCollapse?: () => void;
   onToggleLike: (postId: string) => void;
   onToggleFollow: (artistId: string) => void;
   onOpenComments: (postId: string) => void;
@@ -71,6 +75,8 @@ export const MobileFeedCard = memo(function MobileFeedCard({
   onVideoRef,
   onToggleVideoPlay,
   onTogglePlayButton,
+  playerCollapsed = false,
+  onTogglePlayerCollapse,
   onToggleLike,
   onToggleFollow,
   onOpenComments,
@@ -176,7 +182,9 @@ export const MobileFeedCard = memo(function MobileFeedCard({
 
       {/* Right Floating Action Rail */}
       <div
-        className="absolute bottom-[212px] right-3.5 z-20 flex flex-col items-center gap-[18px]"
+        className={`absolute right-3.5 z-20 flex flex-col items-center gap-[18px] transition-[bottom] duration-300 ease-out ${
+          playerCollapsed ? 'bottom-[168px]' : 'bottom-[212px]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -349,29 +357,101 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           })}
         </div>
 
-        <div className="my-2 flex justify-center">
+        {/* Collapse / Expand Chevron (hidden once collapsed because the thin pill itself expands) */}
+        <div
+          className={`flex justify-center overflow-hidden transition-all duration-300 ease-out ${
+            playerCollapsed ? 'my-0 max-h-0 opacity-0' : 'my-2 max-h-6 opacity-100'
+          }`}
+        >
           <button
             type="button"
-            onClick={onNextSlide}
-            aria-label="Next video"
-            className="p-0.5 text-white/75 transition-opacity hover:text-white active:scale-90"
+            onClick={onTogglePlayerCollapse}
+            aria-label="Collapse music player"
+            className="p-0.5 text-white/75 transition-transform duration-200 hover:text-white active:scale-90"
           >
-            <ChevronUp className="h-4 w-4" strokeWidth={2.2} />
+            <ChevronDown className="h-4 w-4" strokeWidth={2.2} />
           </button>
         </div>
 
-        <AudioPlayerBar
-          title={item.trackTitle}
-          artist={item.artistName}
-          artworkUrl={item.avatarUrl}
-          isPlaying={isActive && isPlaying}
-          isLiked={isLiked}
-          progress={hasVideo ? progress : 0.35}
-          onTogglePlay={onTogglePlayButton}
-          onToggleLike={() => onToggleLike(item.id)}
-          onPrev={onPrevSlide}
-          onNext={onNextSlide}
-        />
+        {/* Expanded Liquid Glass Mini-Player */}
+        <div
+          className={`overflow-hidden transition-all duration-300 ease-out ${
+            playerCollapsed
+              ? 'pointer-events-none max-h-0 scale-[0.98] opacity-0'
+              : 'max-h-[92px] scale-100 opacity-100'
+          }`}
+        >
+          <AudioPlayerBar
+            title={item.trackTitle}
+            artist={item.artistName}
+            artworkUrl={item.avatarUrl}
+            isPlaying={isActive && isPlaying}
+            isLiked={isLiked}
+            progress={hasVideo ? progress : 0.35}
+            onTogglePlay={onTogglePlayButton}
+            onToggleLike={() => onToggleLike(item.id)}
+            onPrev={onPrevSlide}
+            onNext={onNextSlide}
+          />
+        </div>
+
+        {/* Collapsed Thin Liquid Glass Pill */}
+        <div
+          className={`overflow-hidden transition-all duration-300 ease-out ${
+            playerCollapsed
+              ? 'mt-2 max-h-[38px] scale-100 opacity-100'
+              : 'pointer-events-none max-h-0 scale-[0.98] opacity-0'
+          }`}
+        >
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={onTogglePlayerCollapse}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onTogglePlayerCollapse?.();
+              }
+            }}
+            aria-label="Expand music player"
+            className="plazza-liquid-glass flex h-[34px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-full px-3"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="flex h-3.5 shrink-0 items-center gap-[2px]"
+              >
+                <span className="h-1.5 w-[2px] rounded-full bg-[#FF7A1A]" />
+                <span className="h-3 w-[2px] rounded-full bg-[#FF7A1A]" />
+                <span className="h-2 w-[2px] rounded-full bg-[#FF7A1A]" />
+              </span>
+              <span className="truncate text-[12px] font-medium text-white">
+                {item.trackTitle}
+                <span className="mx-1.5 text-white/45">·</span>
+                <span className="font-normal text-[#C8C8D0]">{item.artistName}</span>
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePlayButton();
+                }}
+                aria-label={isActive && isPlaying ? 'Pause track' : 'Play track'}
+                className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-gradient-to-br from-[#FF6A0A] to-[#F25A00] text-white"
+              >
+                {isActive && isPlaying ? (
+                  <Pause className="h-2.5 w-2.5 fill-current" />
+                ) : (
+                  <Play className="h-2.5 w-2.5 translate-x-[0.5px] fill-current" />
+                )}
+              </button>
+              <ChevronUp className="h-3.5 w-3.5 text-white/75" strokeWidth={2.2} />
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -46,6 +46,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     useState<DiscoverCategory>('for-you');
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [playerCollapsed, setPlayerCollapsed] = useState(false);
   const [shareToast, setShareToast] = useState(false);
 
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
@@ -255,6 +256,10 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
 
   const handleTogglePlayButton = useCallback(() => {
     setIsPlaying((p) => !p);
+  }, []);
+
+  const handleTogglePlayerCollapse = useCallback(() => {
+    setPlayerCollapsed((c) => !c);
   }, []);
 
   const handleToggleLike = useCallback(
@@ -525,6 +530,8 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 onVideoRef={handleVideoRef}
                 onToggleVideoPlay={handleToggleVideoPlay}
                 onTogglePlayButton={handleTogglePlayButton}
+                playerCollapsed={playerCollapsed}
+                onTogglePlayerCollapse={handleTogglePlayerCollapse}
                 onToggleLike={handleToggleLike}
                 onToggleFollow={handleToggleFollow}
                 onOpenComments={handleOpenComments}
