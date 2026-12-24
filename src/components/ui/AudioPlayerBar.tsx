@@ -104,7 +104,7 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Pause track' : 'Play track'}
-            className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-[#FF9B4A]/80 bg-gradient-to-br from-[#FF8A38] to-[#E55A08] text-white shadow-[0_0_18px_rgba(255,122,26,0.55)] transition-transform active:scale-90"
+            className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-[#FF8533]/50 bg-gradient-to-br from-[#FF6A0A] to-[#F25A00] text-white shadow-[0_0_16px_rgba(255,96,6,0.45)] transition-transform active:scale-90"
           >
             {isPlaying ? (
               <Pause className="h-[16px] w-[16px] fill-current" strokeWidth={2} />
@@ -126,9 +126,9 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
       </div>
 
       {/* Rounded Orange Playback Progress Bar */}
-      <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-white/[0.14]">
+      <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-[#353432]/85">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#FF9B4A] transition-[width] duration-150"
+          className="h-full rounded-full bg-gradient-to-r from-[#F65F00] to-[#FF7A1A] transition-[width] duration-150"
           style={{ width: `${pct}%` }}
         />
       </div>
