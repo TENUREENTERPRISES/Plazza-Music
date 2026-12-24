@@ -64,6 +64,7 @@ export function App() {
     setAuthModalOpen,
     openNotifications,
     unreadNotificationsCount,
+    viewingArtistId,
     setViewingArtistId,
     setSelectedPostId,
     refreshCatalog,
@@ -93,6 +94,11 @@ export function App() {
   };
   const needsProfileSetup = Boolean(
     user && getProfileSetupStatus(currentArtist).needsSetup,
+  );
+  const isViewingOtherProfile = Boolean(
+    activeTab === 'profile' &&
+      viewingArtistId &&
+      (!user || viewingArtistId !== user.id),
   );
 
   // Stop & mute all videos whenever switching tabs/pages or leaving the browser tab
@@ -210,15 +216,17 @@ export function App() {
                 )}
               </div>
             </main>
-            <BottomNav
-              activeTab={activeTab}
-              onSelectTab={(tab) => {
-                if (tab === 'profile') setViewingArtistId(null);
-                handleMobileNavigate(tab);
-              }}
-              profileBadge={needsProfileSetup}
-              lightBackdrop={activeTab === 'profile' && profileLightMode}
-            />
+            {!isViewingOtherProfile && (
+              <BottomNav
+                activeTab={activeTab}
+                onSelectTab={(tab) => {
+                  if (tab === 'profile') setViewingArtistId(null);
+                  handleMobileNavigate(tab);
+                }}
+                profileBadge={needsProfileSetup}
+                lightBackdrop={activeTab === 'profile' && profileLightMode}
+              />
+            )}
           </MobileShell>
         </div>
       ) : (

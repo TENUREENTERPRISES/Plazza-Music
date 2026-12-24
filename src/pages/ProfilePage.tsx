@@ -274,7 +274,7 @@ export function ProfilePage({
       {/* Top Brand Header Bar */}
       <header className="safe-pt relative z-20 flex shrink-0 items-center justify-between px-4 pb-2">
         <div className="flex items-center gap-2">
-          {isViewingOther && (
+          {isViewingOther ? (
             <button
               type="button"
               onClick={() => {
@@ -282,26 +282,29 @@ export function ProfilePage({
                 onNavigate('discover');
               }}
               aria-label="Back"
-              className={`mr-1 flex h-8 w-8 items-center justify-center rounded-full border transition-colors active:scale-95 ${
+              className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors active:scale-95 ${
                 isLight
                   ? 'border-black/15 bg-white/80 text-[#111115]'
-                  : 'border-white/15 bg-black/45 text-white'
+                  : 'border-white/15 bg-black/50 text-white'
               }`}
             >
-              <ArrowLeft className="h-[17px] w-[17px]" strokeWidth={2} />
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
+          ) : (
+            <>
+              <PlazzaLogo className="h-[22px] w-[22px]" />
+              <span
+                className={`font-display text-[15px] font-bold tracking-[0.04em] ${
+                  isLight ? 'text-[#111115]' : 'text-white'
+                }`}
+              >
+                PLAZZA{' '}
+                <span className="font-semibold tracking-normal text-[#F04438]">
+                  Music
+                </span>
+              </span>
+            </>
           )}
-          <PlazzaLogo className="h-[22px] w-[22px]" />
-          <span
-            className={`font-display text-[15px] font-bold tracking-[0.04em] ${
-              isLight ? 'text-[#111115]' : 'text-white'
-            }`}
-          >
-            PLAZZA{' '}
-            <span className="font-semibold tracking-normal text-[#F04438]">
-              Music
-            </span>
-          </span>
         </div>
 
         <div className="flex items-center gap-3.5">
