@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, Loader2, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
@@ -33,9 +33,15 @@ export function EditProfileModal() {
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!editProfileModalOpen) return;
+    if (!editProfileModalOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     setFullName(currentArtist?.full_name || user?.email?.split('@')[0] || '');
     setHandle(currentArtist?.handle || '');
     setGenre(currentArtist?.genre || 'Pop');
@@ -121,7 +127,7 @@ export function EditProfileModal() {
         const { data: pubData } = supabase.storage
           .from('plazza-videos')
           .getPublicUrl(path);
-        finalBannerUrl = pubData.publicUrl;
+        finalBannerUrl = `${pubData.publicUrl}?v=${Date.now()}`;
       }
 
       const formattedHandle = handle.trim().startsWith('@')

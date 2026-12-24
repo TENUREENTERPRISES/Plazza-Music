@@ -780,6 +780,9 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
         .update(updates)
         .eq('id', session.user.id);
       if (error) throw error;
+      setArtists((prev) =>
+        prev.map((a) => (a.id === session.user.id ? { ...a, ...updates } : a)),
+      );
       await refreshCatalog();
     },
     [session, ensureArtistProfile, refreshCatalog],
