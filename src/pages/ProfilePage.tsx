@@ -220,10 +220,10 @@ export function ProfilePage({
         isLight ? 'bg-[#F6F6F8] text-[#111115]' : 'bg-[#09090B] text-white'
       }`}
     >
-      {/* Blurred Monochrome Concert Crowd & Spotlights Hero Backdrop */}
+      {/* Blurred Concert / Custom Banner Backdrop (behind header & avatar only) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[275px] overflow-hidden"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[185px] overflow-hidden"
       >
         <img
           src={profileView.bannerUrl}
