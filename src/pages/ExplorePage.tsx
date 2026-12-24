@@ -96,6 +96,9 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
     unreadNotificationsCount,
     hasInteraction,
     toggleInteraction,
+    getPlaylistPostIds,
+    openFeedCollection,
+    startAudioQueue,
   } = usePlazzaData();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -177,28 +180,20 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
   }, [publishedPosts, trimmedQuery, artistLookup]);
 
   const topPlaylistsCards = useMemo(() => {
-    if (dbPlaylists.length > 0) {
-      return dbPlaylists.map((pl, idx) => ({
+    return dbPlaylists.map((pl, idx) => {
+      const postIds = getPlaylistPostIds(pl.id);
+      const count = postIds.length || pl.track_count || 0;
+      return {
         id: pl.id,
         title: pl.title,
-        subtitle: `${pl.track_count} ${pl.track_count === 1 ? 'track' : 'tracks'}`,
+        subtitle: `${count} ${count === 1 ? 'track' : 'tracks'}`,
         coverUrl:
           pl.cover_url ||
           FALLBACK_PLAYLIST_COVERS[idx % FALLBACK_PLAYLIST_COVERS.length],
-        postId: publishedPosts[idx]?.id ?? null,
-      }));
-    }
-    return publishedPosts.slice(0, 6).map((p, idx) => ({
-      id: p.id,
-      title: p.track_title || p.title,
-      subtitle: `${p.views_label || p.likes_label || '0'} plays`,
-      coverUrl:
-        p.mobile_media_url ||
-        p.media_url ||
-        FALLBACK_PLAYLIST_COVERS[idx % FALLBACK_PLAYLIST_COVERS.length],
-      postId: p.id,
-    }));
-  }, [dbPlaylists, publishedPosts]);
+        postIds,
+      };
+    });
+  }, [dbPlaylists, getPlaylistPostIds]);
 
   const trendingRows = useMemo(() => {
     if (trendingTab === 'playlists') {
@@ -207,7 +202,8 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
         title: pl.title,
         subtitle: pl.subtitle,
         mediaUrl: pl.coverUrl,
-        postId: pl.postId,
+        postId: pl.postIds[0] ?? null,
+        playlistPostIds: pl.postIds,
       }));
     }
     const sorted = [...publishedPosts].sort(
@@ -224,6 +220,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
         subtitle: artist?.fullName ?? 'PLAZZA Artist',
         mediaUrl: p.mobile_media_url || p.media_url,
         postId: p.id,
+        playlistPostIds: null as string[] | null,
       };
     });
   }, [trendingTab, topPlaylistsCards, publishedPosts, artistLookup]);
@@ -242,16 +239,45 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#070709]">
-      {/* Subtle Top-Right Diagonal Stage Spotlight Beam */}
+      {/* Blurred Stadium Lights & Spotlights Background */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[230px] overflow-hidden"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
       >
+        {/* Blurred arena / stadium concert backdrop */}
+        <img
+          src="/images/live-concert.jpg"
+          alt=""
+          className="absolute inset-0 h-full w-full scale-110 object-cover object-top opacity-[0.22] blur-[32px]"
+        />
+        {/* Tilted stadium floodlight bank at top center-right */}
+        <div className="absolute left-[42%] top-[18px] flex rotate-[28deg] items-center gap-2.5 opacity-85 blur-[5px]">
+          <span className="h-[18px] w-[26px] rounded-md bg-white/95 shadow-[0_0_24px_rgba(220,235,255,0.95)]" />
+          <span className="h-[18px] w-[26px] rounded-md bg-white/90 shadow-[0_0_24px_rgba(220,235,255,0.9)]" />
+          <span className="h-[18px] w-[26px] rounded-md bg-white/85 shadow-[0_0_24px_rgba(220,235,255,0.85)]" />
+        </div>
+        {/* Sweeping diagonal volumetric spotlight beam */}
         <div
-          className="absolute -right-8 -top-12 h-[220px] w-[300px] rotate-[24deg] opacity-40 blur-[44px]"
+          className="absolute -right-12 -top-10 h-[340px] w-[360px] rotate-[28deg] opacity-65 blur-[42px]"
           style={{
             background:
-              'radial-gradient(ellipse at center, rgba(210, 224, 255, 0.55) 0%, rgba(120, 150, 200, 0.2) 45%, rgba(7, 7, 9, 0) 78%)',
+              'linear-gradient(180deg, rgba(225, 238, 255, 0.42) 0%, rgba(150, 180, 225, 0.2) 48%, rgba(7, 7, 9, 0) 100%)',
+          }}
+        />
+        {/* Warm amber arena stage glow lower down */}
+        <div
+          className="absolute -left-12 top-[34%] h-[280px] w-[320px] rounded-full opacity-35 blur-[68px]"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(255, 118, 26, 0.55) 0%, rgba(229, 82, 8, 0.16) 52%, rgba(7, 7, 9, 0) 78%)',
+          }}
+        />
+        {/* Dark vignette for crisp readability */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(7,7,9,0.28) 0%, rgba(7,7,9,0.62) 38%, rgba(7,7,9,0.86) 72%, rgba(7,7,9,0.96) 100%)',
           }}
         />
       </div>
@@ -592,52 +618,98 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
             </button>
           </div>
 
-          <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4">
-            {topPlaylistsCards.map((pl) => (
+          {topPlaylistsCards.length === 0 ? (
+            <div className="flex items-center justify-between gap-3 rounded-[14px] border border-white/[0.1] bg-[#141418]/85 px-3.5 py-3">
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-white">
+                  No playlists yet
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-[#9A9AA4]">
+                  Create a playlist from any video or your Profile.
+                </p>
+              </div>
               <button
-                key={pl.id}
                 type="button"
-                onClick={() => {
-                  if (pl.postId) openPost(pl.postId);
-                  else onNavigate('discover');
-                }}
-                className="relative h-[120px] w-[114px] shrink-0 overflow-hidden rounded-[14px] border border-white/[0.1] bg-[#141418] text-left transition-transform active:scale-95"
+                onClick={() => onNavigate('profile')}
+                className="shrink-0 rounded-full border border-[#FF7A1A]/75 bg-[#FF7A1A]/15 px-3.5 py-1.5 text-[11.5px] font-semibold text-[#FFB076]"
               >
-                <MediaThumb
-                  src={pl.coverUrl}
-                  alt={pl.title}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
+                Playlists
+              </button>
+            </div>
+          ) : (
+            <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4">
+              {topPlaylistsCards.map((pl) => (
                 <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(8,8,10,0.08) 0%, rgba(8,8,10,0.45) 52%, rgba(8,8,10,0.92) 100%)',
+                  key={pl.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (pl.postIds.length > 0) {
+                      openFeedCollection(pl.title, pl.postIds);
+                    } else {
+                      onNavigate('profile');
+                    }
                   }}
-                />
-                <div className="relative z-10 flex h-full flex-col justify-end p-2">
-                  <div className="flex items-center gap-1">
-                    <span className="truncate text-[11.5px] font-semibold leading-tight text-white">
-                      {pl.title}
-                    </span>
-                    <VerifiedBadge
-                      variant="orange"
-                      className="h-[11px] w-[11px]"
-                    />
-                  </div>
-                  <div className="mt-0.5 flex items-center justify-between">
-                    <span className="truncate text-[10px] text-[#C8C8D0]">
-                      {pl.subtitle}
-                    </span>
-                    <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border border-white/65 bg-black/50 text-white">
-                      <Play className="h-2.5 w-2.5 translate-x-[0.5px] fill-current" />
-                    </span>
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (pl.postIds.length > 0) {
+                        openFeedCollection(pl.title, pl.postIds);
+                      } else {
+                        onNavigate('profile');
+                      }
+                    }
+                  }}
+                  className="relative h-[120px] w-[114px] shrink-0 cursor-pointer overflow-hidden rounded-[14px] border border-white/[0.1] bg-[#141418] text-left transition-transform active:scale-95"
+                >
+                  <MediaThumb
+                    src={pl.coverUrl}
+                    alt={pl.title}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(8,8,10,0.08) 0%, rgba(8,8,10,0.45) 52%, rgba(8,8,10,0.92) 100%)',
+                    }}
+                  />
+                  <div className="relative z-10 flex h-full flex-col justify-end p-2">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate text-[11.5px] font-semibold leading-tight text-white">
+                        {pl.title}
+                      </span>
+                      <VerifiedBadge
+                        variant="orange"
+                        className="h-[11px] w-[11px]"
+                      />
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between">
+                      <span className="truncate text-[10px] text-[#C8C8D0]">
+                        {pl.subtitle}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Play ${pl.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (pl.postIds.length > 0) {
+                            startAudioQueue(pl.title, pl.postIds, 0);
+                          } else {
+                            onNavigate('profile');
+                          }
+                        }}
+                        className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border border-white/65 bg-black/50 text-white hover:border-[#FF7A1A]"
+                      >
+                        <Play className="h-2.5 w-2.5 translate-x-[0.5px] fill-current" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </button>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* For You — Daily Mix & On Repeat */}
@@ -834,8 +906,13 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
                 <div
                   key={row.id}
                   onClick={() => {
-                    if (row.postId) openPost(row.postId);
-                    else onNavigate('discover');
+                    if (row.playlistPostIds && row.playlistPostIds.length > 0) {
+                      openFeedCollection(row.title, row.playlistPostIds);
+                    } else if (row.postId) {
+                      openPost(row.postId);
+                    } else {
+                      onNavigate('discover');
+                    }
                   }}
                   className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
                 >
