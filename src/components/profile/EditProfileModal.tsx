@@ -66,8 +66,8 @@ export function EditProfileModal() {
   const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setError('Banner image must be under 8 MB.');
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Banner image must be under 15 MB.');
       return;
     }
     setBannerFile(file);
@@ -100,12 +100,17 @@ export function EditProfileModal() {
 
       let finalBannerUrl = bannerUrl || '/images/live-concert.jpg';
       if (bannerFile) {
-        const ext = bannerFile.name.split('.').pop() || 'jpg';
-        const path = `${user.id}/banner-${Date.now()}.${ext}`;
+        const rawExt = bannerFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const safeExt = /^[a-z0-9]+$/.test(rawExt) ? rawExt : 'jpg';
+        const path = `${user.id}/banner-${Date.now()}.${safeExt}`;
+        const mime =
+          bannerFile.type && bannerFile.type.startsWith('image/')
+            ? bannerFile.type
+            : 'image/jpeg';
         const { error: uploadError } = await supabase.storage
           .from('plazza-videos')
           .upload(path, bannerFile, {
-            contentType: bannerFile.type || 'image/jpeg',
+            contentType: mime,
             upsert: true,
           });
         if (uploadError) throw uploadError;
@@ -141,7 +146,7 @@ export function EditProfileModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-md sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Edit Profile"
@@ -149,7 +154,8 @@ export function EditProfileModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[92vh] w-full max-w-[460px] overflow-y-auto rounded-[26px] border border-white/[0.12] bg-[#111115] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.9),0_0_45px_rgba(255,107,26,0.14)]"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="relative my-auto max-h-[calc(100dvh-24px)] w-full max-w-[460px] overflow-y-auto overscroll-contain touch-pan-y rounded-[26px] border border-white/[0.12] bg-[#111115] p-5 pb-10 shadow-[0_24px_80px_rgba(0,0,0,0.9),0_0_45px_rgba(255,107,26,0.14)] sm:max-h-[92dvh] sm:p-6"
       >
         <button
           type="button"
@@ -177,7 +183,7 @@ export function EditProfileModal() {
                 <span>Upload Photo</span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/*"
                   onChange={handleBannerChange}
                   className="hidden"
                 />
@@ -238,7 +244,7 @@ export function EditProfileModal() {
               </span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/*"
                 onChange={handleAvatarChange}
                 className="hidden"
               />
