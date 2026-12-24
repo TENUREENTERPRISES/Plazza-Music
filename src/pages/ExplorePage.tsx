@@ -5,6 +5,7 @@ import {
   Bell,
   Calendar,
   ChevronRight,
+  Eye,
   Flame,
   Heart,
   ListMusic,
@@ -14,6 +15,7 @@ import {
   Repeat,
   Scan,
   Search,
+  Trophy,
   User,
   Video,
   X,
@@ -34,6 +36,7 @@ interface ExplorePageProps {
 type SearchFilterTab = 'all' | 'videos' | 'artists' | 'songs';
 type ExploreCategoryTab = 'for-you' | 'releases' | 'artists' | 'playlists';
 type TrendingFilterTab = 'songs' | 'videos' | 'playlists';
+type LeaderboardMetric = 'followers' | 'likes' | 'views';
 
 const CATEGORY_TILES: {
   id: ExploreCategoryTab;
@@ -86,6 +89,7 @@ const FALLBACK_PLAYLIST_COVERS = [
 
 export function ExplorePage({ onNavigate }: ExplorePageProps) {
   const {
+    user,
     artists: dbArtists,
     posts: dbPosts,
     playlists: dbPlaylists,
@@ -106,6 +110,9 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
   const [activeCategory, setActiveCategory] = useState<ExploreCategoryTab>('for-you');
   const [heroIndex, setHeroIndex] = useState(0);
   const [trendingTab, setTrendingTab] = useState<TrendingFilterTab>('songs');
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardMetric, setLeaderboardMetric] =
+    useState<LeaderboardMetric>('followers');
   const trendingSectionRef = useRef<HTMLElement | null>(null);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -224,6 +231,42 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
       };
     });
   }, [trendingTab, topPlaylistsCards, publishedPosts, artistLookup]);
+
+  const rankedAccounts = useMemo(() => {
+    const likesByArtist = new Map<string, number>();
+    const viewsByArtist = new Map<string, number>();
+    const postsByArtist = new Map<string, number>();
+    for (const p of publishedPosts) {
+      const aid = p.artist_id;
+      likesByArtist.set(aid, (likesByArtist.get(aid) ?? 0) + (p.likes_count ?? 0));
+      viewsByArtist.set(aid, (viewsByArtist.get(aid) ?? 0) + (p.views_count ?? 0));
+      postsByArtist.set(aid, (postsByArtist.get(aid) ?? 0) + 1);
+    }
+
+    const enriched = allArtists.map((a) => {
+      const followersNum = parseInt(a.followers.replace(/[^0-9]/g, ''), 10) || 0;
+      const totalLikes = likesByArtist.get(a.id) ?? 0;
+      const totalViews = viewsByArtist.get(a.id) ?? 0;
+      const postCount = postsByArtist.get(a.id) ?? 0;
+      return {
+        ...a,
+        followersNum,
+        totalLikes,
+        totalViews,
+        postCount,
+      };
+    });
+
+    return enriched.sort((a, b) => {
+      if (leaderboardMetric === 'likes') {
+        return b.totalLikes - a.totalLikes || b.followersNum - a.followersNum;
+      }
+      if (leaderboardMetric === 'views') {
+        return b.totalViews - a.totalViews || b.totalLikes - a.totalLikes;
+      }
+      return b.followersNum - a.followersNum || b.totalLikes - a.totalLikes;
+    });
+  }, [allArtists, publishedPosts, leaderboardMetric]);
 
   const openArtist = (id: string) => {
     setViewingArtistId(id);
@@ -535,12 +578,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
             <div className="flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => {
-                  trendingSectionRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start',
-                  });
-                }}
+                onClick={() => setLeaderboardOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] px-4 py-1.5 text-[12px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
               >
                 <span>{activeSlide.cta}</span>
@@ -597,6 +635,252 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
           })}
         </section>
 
+        {/* Category-Filtered Views */}
+        {activeCategory === 'releases' && (
+          <section className="mt-5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-[17px] font-bold text-white">
+                  New Releases
+                </h2>
+                <p className="mt-0.5 text-[11.5px] text-[#9A9AA4]">
+                  Latest uploaded songs and music videos on PLAZZA.
+                </p>
+              </div>
+              <span className="text-[11.5px] font-medium text-[#FF8A38]">
+                {publishedPosts.length} drops
+              </span>
+            </div>
+
+            {publishedPosts.length === 0 ? (
+              <p className="rounded-2xl border border-white/[0.08] bg-[#111115]/90 py-10 text-center text-[13px] text-[#9A9AA4]">
+                No releases published yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-white/[0.07] overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111115]/95">
+                {publishedPosts.map((post) => {
+                  const creator = artistLookup.get(post.artist_id);
+                  const isLiked = hasInteraction('post', post.id, 'like');
+                  return (
+                    <div
+                      key={post.id}
+                      onClick={() => openPost(post.id)}
+                      className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
+                    >
+                      <MediaThumb
+                        src={post.mobile_media_url || post.media_url}
+                        alt={post.title}
+                        className="h-[46px] w-[46px] shrink-0 rounded-[10px] object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold text-white">
+                          {post.track_title || post.title}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11.5px] text-[#9A9AA4]">
+                          {creator?.fullName ?? 'PLAZZA Artist'} ·{' '}
+                          {post.views_label || '0'} views
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleInteraction('post', post.id, 'like');
+                        }}
+                        aria-label={isLiked ? 'Unlike' : 'Like'}
+                        className="p-1.5 text-white/80 active:scale-90"
+                      >
+                        <Heart
+                          className={`h-[17px] w-[17px] ${
+                            isLiked ? 'fill-[#FF7A1A] text-[#FF7A1A]' : 'text-white/80'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeCategory === 'artists' && (
+          <section className="mt-5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-[17px] font-bold text-white">
+                  Rising Artists
+                </h2>
+                <p className="mt-0.5 text-[11.5px] text-[#9A9AA4]">
+                  Tap any artist to view their full profile.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLeaderboardOpen(true)}
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#FF8A38]"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                Rankings
+              </button>
+            </div>
+
+            <div className="divide-y divide-white/[0.07] overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111115]/95">
+              {rankedAccounts.map((artist) => {
+                const isOwn = Boolean(user && artist.id === user.id);
+                const isFollowed = hasInteraction('artist', artist.id, 'follow');
+                return (
+                  <div
+                    key={artist.id}
+                    onClick={() => openArtist(artist.id)}
+                    className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
+                  >
+                    <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-[#FF7A1A] p-[1.5px]">
+                      <img
+                        src={artist.avatarUrl}
+                        alt={artist.fullName}
+                        className="h-full w-full rounded-full object-cover object-top"
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1">
+                        <p className="truncate text-[13.5px] font-semibold text-white">
+                          {artist.fullName}
+                        </p>
+                        {artist.verified && (
+                          <VerifiedBadge variant="orange" className="h-3.5 w-3.5" />
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-[11.5px] text-[#9A9AA4]">
+                        {artist.handle} · {artist.followersNum} followers ·{' '}
+                        {artist.totalLikes} likes
+                      </p>
+                    </div>
+                    {!isOwn && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleInteraction('artist', artist.id, 'follow');
+                        }}
+                        className={`shrink-0 rounded-full px-3.5 py-1 text-[11.5px] font-semibold transition-all active:scale-95 ${
+                          isFollowed
+                            ? 'border border-white/20 bg-white/10 text-white'
+                            : 'border border-[#FF7A1A]/85 bg-[#FF7A1A]/20 text-[#FFB076]'
+                        }`}
+                      >
+                        {isFollowed ? 'Following' : 'Follow'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {activeCategory === 'playlists' && (
+          <section className="mt-5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-[17px] font-bold text-white">
+                  All Playlists
+                </h2>
+                <p className="mt-0.5 text-[11.5px] text-[#9A9AA4]">
+                  Real curated playlists from PLAZZA creators.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('profile')}
+                className="text-[12px] font-semibold text-[#FF8A38]"
+              >
+                Create +
+              </button>
+            </div>
+
+            {topPlaylistsCards.length === 0 ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#111115]/90 p-6 text-center">
+                <p className="text-[13.5px] font-semibold text-white">
+                  No playlists yet
+                </p>
+                <p className="mt-1 text-[12px] text-[#9A9AA4]">
+                  Create your first playlist from any video or your Profile.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                {topPlaylistsCards.map((pl) => (
+                  <div
+                    key={pl.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (pl.postIds.length > 0) {
+                        openFeedCollection(pl.title, pl.postIds);
+                      } else {
+                        onNavigate('profile');
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (pl.postIds.length > 0) {
+                          openFeedCollection(pl.title, pl.postIds);
+                        } else {
+                          onNavigate('profile');
+                        }
+                      }
+                    }}
+                    className="relative aspect-square cursor-pointer overflow-hidden rounded-[16px] border border-white/[0.1] bg-[#141418] text-left transition-transform active:scale-95"
+                  >
+                    <MediaThumb
+                      src={pl.coverUrl}
+                      alt={pl.title}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(8,8,10,0.08) 0%, rgba(8,8,10,0.45) 52%, rgba(8,8,10,0.92) 100%)',
+                      }}
+                    />
+                    <div className="relative z-10 flex h-full flex-col justify-end p-3">
+                      <p className="truncate text-[13px] font-bold text-white">
+                        {pl.title}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between">
+                        <span className="text-[11px] text-[#C8C8D0]">
+                          {pl.subtitle}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Play ${pl.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (pl.postIds.length > 0) {
+                              startAudioQueue(pl.title, pl.postIds, 0);
+                            } else {
+                              onNavigate('profile');
+                            }
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-full border border-white/65 bg-black/50 text-white"
+                        >
+                          <Play className="h-3 w-3 translate-x-[0.5px] fill-current" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeCategory === 'for-you' && (
+        <>
         {/* Top Playlists Section */}
         <section className="mt-5">
           <div className="mb-2.5 flex items-end justify-between">
@@ -971,7 +1255,145 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
             })}
           </div>
         </section>
+        </>
+        )}
       </div>
+
+      {/* PLAZZA Rankings Leaderboard Modal */}
+      {leaderboardOpen && (
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="flex max-h-[86dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[26px] border border-white/[0.14] bg-[#111115] shadow-[0_24px_80px_rgba(0,0,0,0.95)] sm:rounded-[26px]">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.45)]">
+                  <Trophy className="h-4.5 w-4.5" />
+                </span>
+                <div>
+                  <h2 className="font-display text-[18px] font-bold leading-tight text-white">
+                    PLAZZA Rankings
+                  </h2>
+                  <p className="text-[11.5px] text-[#9A9AA4]">
+                    Live creator leaderboard across PLAZZA Music
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLeaderboardOpen(false)}
+                aria-label="Close rankings"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.1] bg-[#1A1A20] text-[#B4B4BE] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Metric Tabs */}
+            <div className="grid grid-cols-3 gap-1.5 border-b border-white/[0.08] px-4 py-3">
+              {(
+                [
+                  { id: 'followers', label: 'Followers', icon: User },
+                  { id: 'likes', label: 'Likes', icon: Heart },
+                  { id: 'views', label: 'Views', icon: Eye },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const active = leaderboardMetric === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setLeaderboardMetric(id)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[12px] font-semibold transition-all ${
+                      active
+                        ? 'bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] text-white shadow-[0_0_12px_rgba(255,107,26,0.35)]'
+                        : 'border border-white/[0.1] bg-[#18181D] text-[#C8C8D0] hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Ranked Accounts List */}
+            <div className="no-scrollbar flex-1 divide-y divide-white/[0.07] overflow-y-auto px-4 pb-6">
+              {rankedAccounts.map((account, idx) => {
+                const rank = idx + 1;
+                const badgeColor =
+                  rank === 1
+                    ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
+                    : rank === 2
+                      ? 'bg-slate-300/20 text-slate-200 border-slate-300/40'
+                      : rank === 3
+                        ? 'bg-orange-500/20 text-orange-300 border-orange-500/45'
+                        : 'bg-white/[0.05] text-[#9A9AA4] border-white/[0.08]';
+                const primaryStat =
+                  leaderboardMetric === 'likes'
+                    ? `${account.totalLikes} likes`
+                    : leaderboardMetric === 'views'
+                      ? `${account.totalViews} views`
+                      : `${account.followersNum} followers`;
+                const isOwn = Boolean(user && account.id === user.id);
+                const isFollowed = hasInteraction('artist', account.id, 'follow');
+
+                return (
+                  <div
+                    key={account.id}
+                    onClick={() => {
+                      setLeaderboardOpen(false);
+                      openArtist(account.id);
+                    }}
+                    className="flex cursor-pointer items-center gap-3 py-3 transition-colors hover:bg-white/[0.02]"
+                  >
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-bold tabular-nums ${badgeColor}`}
+                    >
+                      {rank}
+                    </span>
+                    <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#FF7A1A]/75 p-[1.5px]">
+                      <img
+                        src={account.avatarUrl}
+                        alt={account.fullName}
+                        className="h-full w-full rounded-full object-cover object-top"
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1">
+                        <p className="truncate text-[13.5px] font-semibold text-white">
+                          {account.fullName}
+                        </p>
+                        {account.verified && (
+                          <VerifiedBadge variant="orange" className="h-3.5 w-3.5" />
+                        )}
+                      </div>
+                      <p className="truncate text-[11.5px] text-[#9A9AA4]">
+                        {primaryStat} · {account.postCount}{' '}
+                        {account.postCount === 1 ? 'video' : 'videos'}
+                      </p>
+                    </div>
+                    {!isOwn && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleInteraction('artist', account.id, 'follow');
+                        }}
+                        className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-semibold active:scale-95 ${
+                          isFollowed
+                            ? 'border border-white/20 bg-white/10 text-white'
+                            : 'border border-[#FF7A1A]/85 bg-[#FF7A1A]/20 text-[#FFB076]'
+                        }`}
+                      >
+                        {isFollowed ? 'Following' : 'Follow'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
