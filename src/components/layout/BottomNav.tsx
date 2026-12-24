@@ -6,6 +6,7 @@ interface BottomNavProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
   profileBadge?: boolean;
+  lightBackdrop?: boolean;
 }
 
 const NAV_ITEMS: {
@@ -24,11 +25,14 @@ export function BottomNav({
   activeTab,
   onSelectTab,
   profileBadge = false,
+  lightBackdrop = false,
 }: BottomNavProps) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="safe-pb relative z-30 shrink-0 bg-[#09090B] px-3.5 pt-2"
+      className={`safe-pb relative z-30 shrink-0 px-3.5 pt-2 transition-colors duration-200 ${
+        lightBackdrop ? 'bg-[#F6F6F8]' : 'bg-[#09090B]'
+      }`}
     >
       <div className="plazza-liquid-glass grid h-[68px] grid-cols-5 items-center rounded-[28px] px-2">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {

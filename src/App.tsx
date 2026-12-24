@@ -70,6 +70,27 @@ export function App() {
     connected,
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<TabId>('discover');
+  const [profileLightMode, setProfileLightMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('plazza_profile_theme') === 'light';
+    } catch {
+      return false;
+    }
+  });
+  const toggleProfileLightMode = () => {
+    setProfileLightMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(
+          'plazza_profile_theme',
+          next ? 'light' : 'dark',
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const needsProfileSetup = Boolean(
     user && getProfileSetupStatus(currentArtist).needsSetup,
   );
@@ -178,6 +199,8 @@ export function App() {
                   <ProfilePage
                     onNavigate={handleMobileNavigate}
                     initialTab={profileInitialTab}
+                    isLight={profileLightMode}
+                    onToggleLight={toggleProfileLightMode}
                   />
                 )}
                 {activeTab === 'settings' && (
@@ -192,6 +215,7 @@ export function App() {
               activeTab={activeTab}
               onSelectTab={handleMobileNavigate}
               profileBadge={needsProfileSetup}
+              lightBackdrop={activeTab === 'profile' && profileLightMode}
             />
           </MobileShell>
         </div>

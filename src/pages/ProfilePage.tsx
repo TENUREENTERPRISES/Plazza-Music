@@ -26,6 +26,8 @@ import { getProfileSetupStatus } from '../lib/profileSetup';
 interface ProfilePageProps {
   onNavigate: (tab: TabId) => void;
   initialTab?: ProfileTabId;
+  isLight?: boolean;
+  onToggleLight?: () => void;
 }
 
 const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
@@ -35,7 +37,12 @@ const PROFILE_TABS: { id: ProfileTabId; label: string }[] = [
   { id: 'liked', label: 'Liked' },
 ];
 
-export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageProps) {
+export function ProfilePage({
+  onNavigate,
+  initialTab = 'content',
+  isLight: controlledLight,
+  onToggleLight,
+}: ProfilePageProps) {
   const {
     user,
     currentArtist,
@@ -60,16 +67,21 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
   } = usePlazzaData();
   const [activeTab, setActiveTab] = useState<ProfileTabId>(initialTab);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
-  const [isLight, setIsLight] = useState<boolean>(() => {
+  const [localLight, setLocalLight] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('plazza_profile_theme') === 'light';
     } catch {
       return false;
     }
   });
+  const isLight = controlledLight ?? localLight;
 
   const toggleProfileTheme = () => {
-    setIsLight((prev) => {
+    if (onToggleLight) {
+      onToggleLight();
+      return;
+    }
+    setLocalLight((prev) => {
       const next = !prev;
       try {
         window.localStorage.setItem(
