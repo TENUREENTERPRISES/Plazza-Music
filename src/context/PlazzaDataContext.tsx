@@ -462,13 +462,23 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
         setSession(nextSession);
+        setViewingArtistId(null);
+        setSelectedPostId(null);
+        setCommentsPostId(null);
+        setPlaylistModalPostId(null);
+        setFeedOverride(null);
+        setAudioQueue(null);
+        setNotificationsModalOpen(false);
+        setEditProfileModalOpen(false);
+        setUploadModalOpen(false);
         if (nextSession?.user) {
-          void ensureArtistProfile(nextSession.user);
+          void ensureArtistProfile(nextSession.user).then(() => refreshCatalog());
           void loadInteractions(nextSession.user.id);
         } else {
           setInteractions(new Set());
           setNotifications([]);
           setAuthModalOpen(true);
+          void refreshCatalog();
         }
       },
     );
@@ -1148,8 +1158,22 @@ export function PlazzaDataProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    setViewingArtistId(null);
+    setSelectedPostId(null);
+    setCommentsPostId(null);
+    setPlaylistModalPostId(null);
+    setFeedOverride(null);
+    setAudioQueue(null);
+    setNotificationsModalOpen(false);
+    setEditProfileModalOpen(false);
+    setUploadModalOpen(false);
+    setInteractions(new Set());
+    setNotifications([]);
     await supabase.auth.signOut();
-  }, []);
+    setSession(null);
+    setAuthModalOpen(true);
+    await refreshCatalog();
+  }, [refreshCatalog]);
 
   return (
     <PlazzaDataContext.Provider
