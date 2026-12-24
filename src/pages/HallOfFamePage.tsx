@@ -113,6 +113,10 @@ export function HallOfFamePage({
   const second = top100[1] ?? null;
   const third = top100[2] ?? null;
   const restOfTop100 = top100.slice(3, 100);
+  const topScore = Math.max(1, first ? (metric === 'likes' ? first.totalLikes : metric === 'views' ? first.totalViews : first.followersNum) : 1);
+  const myRankIndex = user ? top100.findIndex((c) => c.id === user.id) : -1;
+  const myRank = myRankIndex >= 0 ? myRankIndex + 1 : null;
+  const myEntry = myRankIndex >= 0 ? top100[myRankIndex] : null;
 
   const getMetricValue = (c: RankedCreator) => {
     if (metric === 'likes') return c.totalLikes;
@@ -197,12 +201,22 @@ export function HallOfFamePage({
               </button>
 
               <div className="flex flex-col items-center text-center">
-                <img
-                  src="/images/plazza-hall-of-fame-emblem.png"
-                  alt="PLAZZA Hall of Fame 100 Emblem"
-                  className="mb-1 h-[76px] w-[76px] object-contain drop-shadow-[0_0_20px_rgba(255,180,45,0.45)] sm:h-[88px] sm:w-[88px]"
-                />
-                <h1 className="font-display bg-gradient-to-b from-white via-[#FFF5E4] to-[#FFAE6B] bg-clip-text text-[26px] font-extrabold leading-tight tracking-[-0.025em] text-transparent sm:text-[32px]">
+                <div className="relative mb-0.5 flex items-center justify-center">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute h-[92px] w-[92px] rounded-full opacity-60 blur-2xl"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(255,196,68,0.65) 0%, rgba(255,122,26,0.22) 55%, transparent 78%)',
+                    }}
+                  />
+                  <img
+                    src="/images/plazza-hall-of-fame-emblem.png"
+                    alt="PLAZZA Hall of Fame 100 Emblem"
+                    className="relative z-10 h-[96px] w-[96px] object-contain drop-shadow-[0_6px_22px_rgba(255,180,45,0.55)] sm:h-[112px] sm:w-[112px]"
+                  />
+                </div>
+                <h1 className="font-display bg-gradient-to-b from-white via-[#FFF4DF] to-[#FF9F50] bg-clip-text text-[27px] font-extrabold leading-tight tracking-[-0.025em] text-transparent sm:text-[34px]">
                   PLAZZA Hall of Fame
                 </h1>
                 <p className="mt-0.5 text-[12px] text-[#B8B8C4]">
@@ -300,22 +314,31 @@ export function HallOfFamePage({
                   </div>
                 )}
 
-                {/* 3rd Place Bronze Pedestal */}
-                <div
-                  className="relative flex h-[92px] w-full flex-col items-center justify-between overflow-hidden rounded-t-[18px] border border-b-0 border-[#E59B65]/40 px-2 pb-3 pt-2.5 shadow-[0_-8px_28px_rgba(205,127,74,0.18)] sm:h-[104px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(214,132,74,0.34) 0%, rgba(124,66,30,0.22) 45%, rgba(18,14,12,0.92) 100%)',
-                  }}
-                >
-                  {/* Top glossy rim */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#F6BA89]/80 to-transparent" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#F2B382]/90">
-                    3rd
-                  </span>
-                  <span className="font-display select-none text-[36px] font-black leading-none text-[#E59B65]/35 sm:text-[42px]">
-                    3
-                  </span>
+                {/* 3rd Place Bronze 3D Pedestal */}
+                <div className="w-full">
+                  {/* Angled 3D top cap */}
+                  <div
+                    className="mx-[3px] h-[10px] rounded-t-[10px] border-x border-t border-[#F4B684]/55"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(246,184,132,0.5) 0%, rgba(190,108,52,0.28) 100%)',
+                    }}
+                  />
+                  <div
+                    className="relative flex h-[92px] w-full flex-col items-center justify-between overflow-hidden rounded-t-[6px] border border-b-0 border-[#E59B65]/45 px-2 pb-3 pt-2.5 shadow-[0_-10px_30px_rgba(205,127,74,0.22),inset_0_1px_0_rgba(255,214,178,0.4)] sm:h-[106px]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(214,132,74,0.38) 0%, rgba(124,66,30,0.24) 48%, rgba(15,11,9,0.96) 100%)',
+                    }}
+                  >
+                    <div className="pointer-events-none absolute inset-y-0 left-1/4 w-[24%] bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F5BD8F]">
+                      3rd
+                    </span>
+                    <span className="font-display select-none text-[38px] font-black leading-none text-[#F2B382]/35 drop-shadow-[0_2px_10px_rgba(205,127,74,0.35)] sm:text-[44px]">
+                      3
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -379,21 +402,31 @@ export function HallOfFamePage({
                   </div>
                 )}
 
-                {/* 1st Place Tallest Gold Pedestal */}
-                <div
-                  className="relative flex h-[138px] w-full flex-col items-center justify-between overflow-hidden rounded-t-[20px] border border-b-0 border-amber-300/55 px-2 pb-3.5 pt-3 shadow-[0_-14px_42px_rgba(255,180,45,0.28)] sm:h-[154px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(255,200,72,0.42) 0%, rgba(255,122,26,0.28) 42%, rgba(20,14,9,0.95) 100%)',
-                  }}
-                >
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-transparent via-amber-200 to-transparent" />
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-amber-200">
-                    1st
-                  </span>
-                  <span className="font-display select-none text-[52px] font-black leading-none text-amber-200/35 sm:text-[60px]">
-                    1
-                  </span>
+                {/* 1st Place Tallest Gold 3D Pedestal */}
+                <div className="w-full">
+                  {/* Angled 3D top cap */}
+                  <div
+                    className="mx-[3px] h-[12px] rounded-t-[12px] border-x border-t border-amber-200/75"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(255,226,130,0.68) 0%, rgba(255,154,42,0.36) 100%)',
+                    }}
+                  />
+                  <div
+                    className="relative flex h-[142px] w-full flex-col items-center justify-between overflow-hidden rounded-t-[6px] border border-b-0 border-amber-300/65 px-2 pb-3.5 pt-3 shadow-[0_-16px_48px_rgba(255,180,45,0.34),inset_0_1px_0_rgba(255,244,200,0.55)] sm:h-[158px]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(255,204,76,0.46) 0%, rgba(255,122,26,0.3) 44%, rgba(18,12,7,0.97) 100%)',
+                    }}
+                  >
+                    <div className="pointer-events-none absolute inset-y-0 left-1/4 w-[26%] bg-gradient-to-r from-transparent via-amber-100/[0.13] to-transparent" />
+                    <span className="inline-flex items-center gap-1 text-[10.5px] font-black uppercase tracking-[0.2em] text-amber-100">
+                      1st
+                    </span>
+                    <span className="font-display select-none text-[56px] font-black leading-none text-amber-200/40 drop-shadow-[0_4px_16px_rgba(255,184,48,0.45)] sm:text-[64px]">
+                      1
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -441,28 +474,68 @@ export function HallOfFamePage({
                   </div>
                 )}
 
-                {/* 2nd Place Silver Pedestal */}
-                <div
-                  className="relative flex h-[112px] w-full flex-col items-center justify-between overflow-hidden rounded-t-[18px] border border-b-0 border-slate-200/40 px-2 pb-3 pt-2.5 shadow-[0_-10px_30px_rgba(203,213,225,0.18)] sm:h-[126px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(226,232,240,0.3) 0%, rgba(148,163,184,0.18) 45%, rgba(15,17,22,0.94) 100%)',
-                  }}
-                >
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-white/85 to-transparent" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-200/90">
-                    2nd
-                  </span>
-                  <span className="font-display select-none text-[42px] font-black leading-none text-slate-200/30 sm:text-[48px]">
-                    2
-                  </span>
+                {/* 2nd Place Silver 3D Pedestal */}
+                <div className="w-full">
+                  {/* Angled 3D top cap */}
+                  <div
+                    className="mx-[3px] h-[11px] rounded-t-[11px] border-x border-t border-white/60"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(241,245,249,0.52) 0%, rgba(148,163,184,0.26) 100%)',
+                    }}
+                  />
+                  <div
+                    className="relative flex h-[114px] w-full flex-col items-center justify-between overflow-hidden rounded-t-[6px] border border-b-0 border-slate-200/45 px-2 pb-3 pt-2.5 shadow-[0_-12px_34px_rgba(203,213,225,0.22),inset_0_1px_0_rgba(255,255,255,0.45)] sm:h-[128px]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(226,232,240,0.34) 0%, rgba(148,163,184,0.2) 46%, rgba(13,15,20,0.96) 100%)',
+                    }}
+                  >
+                    <div className="pointer-events-none absolute inset-y-0 left-1/4 w-[24%] bg-gradient-to-r from-transparent via-white/[0.1] to-transparent" />
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-slate-100">
+                      2nd
+                    </span>
+                    <span className="font-display select-none text-[44px] font-black leading-none text-slate-100/35 drop-shadow-[0_2px_10px_rgba(203,213,225,0.3)] sm:text-[50px]">
+                      2
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Pedestal Stage Base Divider */}
-            <div className="h-[2px] w-full rounded-full bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+            {/* Pedestal Stage Plinth Base */}
+            <div className="relative h-2.5 w-full overflow-hidden rounded-b-xl border-x border-b border-white/[0.1] bg-gradient-to-b from-[#1A1714] to-[#0A0A0D]">
+              <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" />
+            </div>
           </section>
+
+          {/* Signed-in Creator's Live Rank Banner */}
+          {myRank !== null && myEntry && (
+            <button
+              type="button"
+              onClick={() => handleOpenCreator(myEntry.id)}
+              className="mt-4 flex w-full items-center justify-between rounded-[16px] border border-[#FF7A1A]/35 bg-gradient-to-r from-[#2A1407]/90 via-[#19110D]/90 to-[#121216]/90 px-3.5 py-2.5 text-left shadow-[0_8px_24px_rgba(255,107,26,0.14)] transition-transform active:scale-[0.99]"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 min-w-[34px] items-center justify-center rounded-full bg-gradient-to-r from-[#FF8A2B] to-[#F25C05] px-2 text-[11.5px] font-extrabold tabular-nums text-white shadow-[0_0_12px_rgba(255,107,26,0.45)]">
+                  #{myRank}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[12.5px] font-bold text-white">
+                    Your Hall of Fame Rank
+                  </p>
+                  <p className="truncate text-[11px] text-[#C8C8D2]">
+                    {formatCompact(getMetricValue(myEntry))} {getMetricLabel()}{' '}
+                    · {myEntry.postCount}{' '}
+                    {myEntry.postCount === 1 ? 'video' : 'videos'}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 text-[11.5px] font-semibold text-[#FF9947]">
+                View →
+              </span>
+            </button>
+          )}
 
           {/* RANKS #4 – #100 LIST */}
           <section className="mt-5">
@@ -491,6 +564,9 @@ export function HallOfFamePage({
                 {restOfTop100.map((account, idx) => {
                   const rank = idx + 4;
                   const isOwn = Boolean(user && account.id === user.id);
+                  const isTop10 = rank <= 10;
+                  const score = getMetricValue(account);
+                  const pct = Math.max(4, Math.min(100, Math.round((score / topScore) * 100)));
                   const isFollowed = hasInteraction(
                     'artist',
                     account.id,
@@ -501,9 +577,17 @@ export function HallOfFamePage({
                     <div
                       key={account.id}
                       onClick={() => handleOpenCreator(account.id)}
-                      className="flex cursor-pointer items-center gap-3 px-3.5 py-3 transition-colors hover:bg-white/[0.03] active:bg-white/[0.05]"
+                      className={`flex cursor-pointer items-center gap-3 px-3.5 py-3 transition-colors hover:bg-white/[0.03] active:bg-white/[0.05] ${
+                        isOwn ? 'bg-[#FF7A1A]/[0.06]' : ''
+                      }`}
                     >
-                      <span className="w-8 shrink-0 text-center text-[13px] font-bold tabular-nums text-[#9A9AA4]">
+                      <span
+                        className={`flex h-7 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold tabular-nums ${
+                          isTop10
+                            ? 'border border-[#FF7A1A]/35 bg-[#FF7A1A]/12 text-[#FFA45C]'
+                            : 'text-[#9A9AA4]'
+                        }`}
+                      >
                         #{rank}
                       </span>
 
@@ -529,13 +613,18 @@ export function HallOfFamePage({
                         </div>
                         <p className="mt-0.5 truncate text-[11.5px] text-[#9A9AA4]">
                           <span className="font-semibold text-[#E5E5EA]">
-                            {formatCompact(getMetricValue(account))}{' '}
-                            {getMetricLabel()}
+                            {formatCompact(score)} {getMetricLabel()}
                           </span>
                           {' · '}
                           {account.postCount}{' '}
                           {account.postCount === 1 ? 'video' : 'videos'}
                         </p>
+                        <div className="mt-1.5 h-[3px] w-full max-w-[140px] overflow-hidden rounded-full bg-white/[0.07]">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#FF7A1A] to-amber-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
                       </div>
 
                       {!isOwn && (
