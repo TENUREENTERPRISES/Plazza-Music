@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import type { SongLink } from '../lib/songLinks';
 
 export type InteractionEntityType =
   | 'post'
@@ -73,6 +74,7 @@ export interface DbPost {
   views_label: string;
   object_position: string;
   tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
+  song_links?: SongLink[];
   show_in_studio: boolean;
   show_in_profile_grid: boolean;
   sort_order: number;

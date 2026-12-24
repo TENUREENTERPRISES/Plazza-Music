@@ -80,6 +80,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
         captionLine1: p.caption_line_1 || p.title,
         captionLine2: p.caption_line_2 || p.subtitle,
         tags: Array.isArray(p.tags) ? p.tags : [],
+        songLinks: Array.isArray(p.song_links) ? p.song_links : [],
         trackTitle: p.track_title || p.title,
         likes:
           typeof p.likes_count === 'number' && (p.likes_count > 0 || !isSeeded)

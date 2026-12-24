@@ -7,6 +7,8 @@ import {
   SkipBack,
   SkipForward,
 } from 'lucide-react';
+import { getPlatformLabel, type SongLink } from '../../lib/songLinks';
+import { MusicPlatformIcon } from './MusicPlatformIcon';
 
 interface AudioPlayerBarProps {
   title: string;
@@ -14,6 +16,7 @@ interface AudioPlayerBarProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
   artworkUrl?: string;
+  songLinks?: SongLink[];
   isLiked?: boolean;
   onToggleLike?: () => void;
   onPrev?: () => void;
@@ -28,6 +31,7 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
   isPlaying,
   onTogglePlay,
   artworkUrl,
+  songLinks = [],
   isLiked = false,
   onToggleLike,
   onPrev,
@@ -80,9 +84,32 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
           </span>
 
           <div className="min-w-0">
-            <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
-              {title}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
+                {title}
+              </p>
+              {songLinks.length > 0 && (
+                <div className="flex shrink-0 items-center gap-1">
+                  {songLinks.map((link) => (
+                    <a
+                      key={link.url}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Open on ${getPlatformLabel(link.platform)}`}
+                      title={`Listen on ${getPlatformLabel(link.platform)}`}
+                      className="flex h-[20px] w-[20px] items-center justify-center rounded-full border border-white/15 bg-black/50 transition-transform hover:scale-110 active:scale-95"
+                    >
+                      <MusicPlatformIcon
+                        platform={link.platform}
+                        className="h-3 w-3"
+                      />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
             <p className="mt-0.5 truncate text-[11.5px] leading-tight text-[#A4A4AE]">
               {artist}
             </p>

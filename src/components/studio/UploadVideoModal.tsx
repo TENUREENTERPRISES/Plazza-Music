@@ -4,6 +4,7 @@ import {
   Check,
   Circle,
   Film,
+  Link2,
   Loader2,
   Plus,
   RotateCcw,
@@ -14,6 +15,13 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
+import {
+  detectMusicPlatform,
+  getPlatformLabel,
+  normalizeSongUrl,
+  type SongLink,
+} from '../../lib/songLinks';
+import { MusicPlatformIcon } from '../ui/MusicPlatformIcon';
 
 const SUGGESTED_TAGS = ['Live', 'Acoustic', 'Pop', 'Indie', 'R&B', 'Rap', 'Studio', 'New Release'];
 
@@ -38,6 +46,8 @@ export function UploadVideoModal() {
   const [caption, setCaption] = useState('');
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>(['Music Video', 'Pop', 'New Release']);
+  const [songLinkInput, setSongLinkInput] = useState('');
+  const [songLinks, setSongLinks] = useState<SongLink[]>([]);
   const [status, setStatus] = useState<'published' | 'scheduled' | 'draft' | 'private'>('published');
 
   // Camera recording state
@@ -187,6 +197,8 @@ export function UploadVideoModal() {
     setCaption('');
     setTags(['Music Video', 'Pop', 'New Release']);
     setTagInput('');
+    setSongLinks([]);
+    setSongLinkInput('');
     setStatus('published');
     setRecordSeconds(0);
     setStep('edit');
@@ -270,6 +282,7 @@ export function UploadVideoModal() {
         views_label: '0',
         object_position: 'center',
         tags: structuredTags,
+        song_links: songLinks,
         show_in_studio: true,
         show_in_profile_grid: true,
         sort_order: 0,
@@ -569,6 +582,85 @@ export function UploadVideoModal() {
             placeholder="Write a caption, story, or bio note for this video..."
             className="w-full rounded-xl border border-white/[0.12] bg-[#18181D] px-3.5 py-2.5 text-[13.5px] text-white placeholder-[#7A7A86] outline-none focus:border-[#FF7A1A]/75"
           />
+
+          {/* Song Streaming Links (Spotify, Apple Music, SoundCloud, YouTube) */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-[38px] flex-1 items-center gap-2 rounded-xl border border-white/[0.12] bg-[#18181D] px-3 focus-within:border-[#FF7A1A]/75">
+                <Link2 className="h-3.5 w-3.5 shrink-0 text-[#FF8A38]" />
+                <input
+                  type="url"
+                  value={songLinkInput}
+                  onChange={(e) => setSongLinkInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const normalized = normalizeSongUrl(songLinkInput);
+                      if (!normalized) {
+                        setError('Enter a valid Spotify, Apple Music, or song URL.');
+                        return;
+                      }
+                      const platform = detectMusicPlatform(normalized);
+                      setSongLinks((prev) =>
+                        prev.some((l) => l.url === normalized)
+                          ? prev
+                          : [...prev.slice(0, 3), { platform, url: normalized }],
+                      );
+                      setSongLinkInput('');
+                      setError(null);
+                    }
+                  }}
+                  placeholder="Add song link (Spotify, Apple Music, SoundCloud...)"
+                  className="w-full bg-transparent text-[12.5px] text-white placeholder-[#7A7A86] outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const normalized = normalizeSongUrl(songLinkInput);
+                  if (!normalized) {
+                    setError('Enter a valid Spotify, Apple Music, or song URL.');
+                    return;
+                  }
+                  const platform = detectMusicPlatform(normalized);
+                  setSongLinks((prev) =>
+                    prev.some((l) => l.url === normalized)
+                      ? prev
+                      : [...prev.slice(0, 3), { platform, url: normalized }],
+                  );
+                  setSongLinkInput('');
+                  setError(null);
+                }}
+                className="flex h-[38px] items-center gap-1 rounded-xl border border-[#FF7A1A]/60 bg-[#FF7A1A]/15 px-3 text-[12px] font-semibold text-[#FFB076]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
+            {songLinks.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {songLinks.map((link) => (
+                  <span
+                    key={link.url}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1A1A20] px-2.5 py-1 text-[11.5px] font-medium text-white"
+                  >
+                    <MusicPlatformIcon platform={link.platform} className="h-3.5 w-3.5" />
+                    <span>{getPlatformLabel(link.platform)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSongLinks((prev) => prev.filter((l) => l.url !== link.url))
+                      }
+                      aria-label={`Remove ${getPlatformLabel(link.platform)} link`}
+                      className="text-[#A4A4AE] hover:text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Interactive Tags Editor */}
           <div className="space-y-2">

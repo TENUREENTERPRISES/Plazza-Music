@@ -18,6 +18,7 @@ import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { AudioPlayerBar } from '../ui/AudioPlayerBar';
 import { openReportContentModal } from '../report/ReportContentModal';
 import { isVideoUrl } from '../ui/MediaThumb';
+import type { SongLink } from '../../lib/songLinks';
 
 export interface MobileFeedItem {
   id: string;
@@ -30,6 +31,7 @@ export interface MobileFeedItem {
   captionLine1: string;
   captionLine2: string;
   tags: { label: string; variant: 'music' | 'dot' | 'featured' }[];
+  songLinks?: SongLink[];
   trackTitle: string;
   likes: string;
   comments: string;
@@ -413,6 +415,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             title={item.trackTitle}
             artist={item.artistName}
             artworkUrl={item.avatarUrl}
+            songLinks={item.songLinks}
             isPlaying={isActive && isPlaying}
             isLiked={isLiked}
             progress={hasVideo ? progress : 0.35}
