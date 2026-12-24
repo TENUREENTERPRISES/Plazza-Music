@@ -304,7 +304,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
         </div>
 
         <div className="space-y-0.5 pr-14 leading-[1.35] text-[#F4F4F6]">
-          <p className="font-display text-[15px] font-bold tracking-[-0.01em] text-white">
+          <p className="font-display text-[19px] font-bold leading-tight tracking-[-0.015em] text-white">
             {item.captionLine1}
           </p>
           <p className="text-[13px] text-[#D4D4DC]">{item.captionLine2}</p>

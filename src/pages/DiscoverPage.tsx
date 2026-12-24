@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Search } from 'lucide-react';
+import { Bell, Radio, Search } from 'lucide-react';
 import type { TabId } from '../types/plazza';
 import { PlazzaLogo } from '../components/ui/PlazzaLogo';
 import {
@@ -303,7 +303,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       <header className="safe-pt pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pb-3">
         <div className="pointer-events-auto flex items-center gap-2.5">
           <PlazzaLogo className="h-[26px] w-[26px]" />
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-4 pl-1">
             <button
               type="button"
               onClick={() => {
@@ -313,13 +313,21 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 scrollToIndex(0, 'auto');
                 void refreshCatalog();
               }}
-              className={`rounded-full px-3.5 py-1 text-[13px] font-semibold transition-all ${
+              className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
                 feedMode === 'discover'
-                  ? 'border border-[#FF7A1A]/80 bg-[#FF7A1A]/15 text-white shadow-[0_0_14px_rgba(255,107,26,0.3)]'
-                  : 'text-[#D4D4DC] hover:text-white'
+                  ? 'font-bold text-white'
+                  : 'font-medium text-[#D4D4DC]/85 hover:text-white'
               }`}
             >
-              Discover
+              <span>Discover</span>
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#FF7A1A] transition-all duration-200 ${
+                  feedMode === 'discover'
+                    ? 'scale-x-100 opacity-100'
+                    : 'scale-x-0 opacity-0'
+                }`}
+              />
             </button>
             <button
               type="button"
@@ -329,24 +337,29 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                 setIsPlaying(true);
                 scrollToIndex(0, 'auto');
               }}
-              className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-all ${
+              className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
                 feedMode === 'following'
-                  ? 'border border-[#FF7A1A]/80 bg-[#FF7A1A]/15 text-white shadow-[0_0_14px_rgba(255,107,26,0.3)]'
-                  : 'text-[#E5E5EA]/90 hover:text-white'
+                  ? 'font-bold text-white'
+                  : 'font-medium text-[#E5E5EA]/90 hover:text-white'
               }`}
             >
-              Following
+              <span>Following</span>
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#FF7A1A] transition-all duration-200 ${
+                  feedMode === 'following'
+                    ? 'scale-x-100 opacity-100'
+                    : 'scale-x-0 opacity-0'
+                }`}
+              />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('live')}
-              className="relative rounded-full px-2.5 py-1 text-[13px] font-medium text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
+              className="inline-flex items-center gap-1.5 pb-1.5 pt-0.5 text-[14.5px] font-medium tracking-[-0.01em] text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
             >
+              <Radio className="h-[15px] w-[15px]" strokeWidth={2} />
               <span>Live</span>
-              <span
-                aria-hidden="true"
-                className="absolute right-1 top-1 h-[6px] w-[6px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.95)]"
-              />
             </button>
           </div>
         </div>
