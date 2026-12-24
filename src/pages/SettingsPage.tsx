@@ -158,10 +158,20 @@ export function SettingsPage({
 
   return (
     <div
-      className={`flex h-full w-full flex-col ${
-        isDesktop ? 'px-8 pb-10 pt-20' : 'bg-[#09090B]'
+      className={`relative flex h-full w-full flex-col ${
+        isDesktop ? 'px-8 pb-10 pt-20' : 'bg-[#09090B] pt-[16dvh]'
       }`}
     >
+      {!isDesktop && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[24dvh]"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 118, 26, 0.16) 0%, rgba(9, 9, 11, 0) 80%)',
+          }}
+        />
+      )}
       {/* Header */}
       {isDesktop ? (
         <div className="mx-auto mb-6 w-full max-w-[760px]">
@@ -173,7 +183,7 @@ export function SettingsPage({
           </p>
         </div>
       ) : (
-        <header className="flex shrink-0 items-center gap-3 border-b border-white/[0.08] px-4 py-3.5">
+        <header className="relative z-10 flex shrink-0 items-center gap-3 border-b border-white/[0.08] px-4 py-3.5">
           <button
             type="button"
             onClick={() => onNavigate('profile')}
