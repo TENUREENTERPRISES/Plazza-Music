@@ -25,7 +25,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
       aria-label="Primary navigation"
       className="safe-pb relative z-30 shrink-0 bg-[#09090B] px-3 pt-1"
     >
-      <div className="grid h-[64px] grid-cols-5 items-center rounded-[24px] border border-white/[0.1] bg-[#141418]/92 px-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+      <div className="plazza-liquid-glass grid h-[64px] grid-cols-5 items-center rounded-[24px] px-1.5">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
           return (

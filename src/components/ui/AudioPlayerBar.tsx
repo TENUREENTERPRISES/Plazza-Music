@@ -36,7 +36,7 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
   const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
 
   return (
-    <div className="w-full rounded-[20px] border border-white/[0.12] bg-[#141418]/92 px-3 pb-2.5 pt-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+    <div className="plazza-liquid-glass w-full rounded-[20px] px-3 pb-2.5 pt-2.5">
       <div className="flex items-center justify-between gap-2.5">
         {/* Artwork + Orange Waveform + Track/Artist */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
