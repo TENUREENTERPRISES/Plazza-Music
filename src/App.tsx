@@ -23,6 +23,7 @@ import { BackgroundPlaylistPlayer } from './components/player/BackgroundPlaylist
 import { NotificationsModal } from './components/notifications/NotificationsModal';
 import { CollectionReelModal } from './components/player/CollectionReelModal';
 import { ReportContentModal } from './components/report/ReportContentModal';
+import { ShareVideoModal } from './components/share/ShareVideoModal';
 import { usePlazzaData } from './context/PlazzaDataContext';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -101,6 +102,21 @@ export function App() {
       viewingArtistId &&
       (!user || viewingArtistId !== user.id),
   );
+
+  // Support deep-linked ?video=<postId> URLs shared via WhatsApp/Snapchat
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const videoId = params.get('video');
+      if (videoId) {
+        setSelectedPostId(videoId);
+        setDesktopNav('for-you');
+        setActiveTab('discover');
+      }
+    } catch {
+      // ignore URL parsing issues
+    }
+  }, [setSelectedPostId]);
 
   // Stop & mute all videos whenever switching tabs/pages or leaving the browser tab
   useEffect(() => {
@@ -426,6 +442,7 @@ export function App() {
       />
       <CollectionReelModal />
       <ReportContentModal />
+      <ShareVideoModal />
       <BackgroundPlaylistPlayer />
     </>
   );

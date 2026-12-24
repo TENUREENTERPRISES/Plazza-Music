@@ -13,6 +13,7 @@ import {
 import { useFeedSnapObserver } from '../hooks/useFeedSnapObserver';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 import { formatCompactCount } from '../lib/formatCount';
+import { openShareVideoModal } from '../components/share/ShareVideoModal';
 
 interface DiscoverPageProps {
   onNavigate: (tab: TabId) => void;
@@ -37,7 +38,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     openAddToPlaylist,
     openNotifications,
     unreadNotificationsCount,
-    recordShare,
     recordView,
     deletePost,
     refreshCatalog,
@@ -49,13 +49,11 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [playerCollapsed, setPlayerCollapsed] = useState(false);
-  const [shareToast, setShareToast] = useState(false);
 
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const autoMutedRef = useRef(false);
   const activeItemIdRef = useRef('');
   const displayedLengthRef = useRef(0);
-  const shareTimerRef = useRef<number | null>(null);
 
   const userId = user?.id ?? null;
 
@@ -194,7 +192,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
 
   useEffect(() => {
     return () => {
-      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
       Object.values(videoRefs.current).forEach((v) => {
         if (v) {
           v.pause();
@@ -310,15 +307,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     [deletePost],
   );
 
-  const handleShare = useCallback(
-    (postId: string) => {
-      void recordShare(postId);
-      setShareToast(true);
-      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
-      shareTimerRef.current = window.setTimeout(() => setShareToast(false), 1800);
-    },
-    [recordShare],
-  );
+  const handleShare = useCallback((postId: string) => {
+    openShareVideoModal(postId);
+  }, []);
 
   const handleRecordView = useCallback(
     (postId: string) => {
@@ -564,12 +555,6 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               />
             );
           })}
-        </div>
-      )}
-
-      {shareToast && (
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full border border-[#FF7A1A]/60 bg-[#141418]/95 px-4 py-1.5 text-[12px] font-medium text-[#FFC091]">
-          Link copied!
         </div>
       )}
     </div>

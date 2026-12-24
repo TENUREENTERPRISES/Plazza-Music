@@ -10,6 +10,7 @@ import {
 import { useFeedSnapObserver } from '../../hooks/useFeedSnapObserver';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 import { formatCompactCount } from '../../lib/formatCount';
+import { openShareVideoModal } from '../share/ShareVideoModal';
 
 interface DesktopDiscoverViewProps {
   feedMode: 'for-you' | 'following';
@@ -32,12 +33,10 @@ export function DesktopDiscoverView({
     toggleInteraction,
     openComments,
     openAddToPlaylist,
-    recordShare,
     recordView,
     deletePost,
   } = usePlazzaData();
 
-  const [shareToast, setShareToast] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
 
@@ -47,7 +46,6 @@ export function DesktopDiscoverView({
   const activeIndexRef = useRef(0);
   const postsLengthRef = useRef(0);
   const didHydrateDbRef = useRef(false);
-  const shareTimerRef = useRef<number | null>(null);
 
   const userId = user?.id ?? null;
 
@@ -196,7 +194,6 @@ export function DesktopDiscoverView({
   // Pause & mute every video when leaving the feed view (e.g., switching tabs)
   useEffect(() => {
     return () => {
-      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
       Object.values(videoRefs.current).forEach((video) => {
         if (video) {
           video.pause();
@@ -309,15 +306,9 @@ export function DesktopDiscoverView({
     [openAddToPlaylist],
   );
 
-  const handleShare = useCallback(
-    (postId: string) => {
-      void recordShare(postId);
-      setShareToast(true);
-      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
-      shareTimerRef.current = window.setTimeout(() => setShareToast(false), 1800);
-    },
-    [recordShare],
-  );
+  const handleShare = useCallback((postId: string) => {
+    openShareVideoModal(postId);
+  }, []);
 
   const handleDeletePost = useCallback(
     (post: DesktopFeedPost) => {
@@ -408,13 +399,6 @@ export function DesktopDiscoverView({
           );
         })}
       </div>
-
-      {/* Subtle Share Toast */}
-      {shareToast && (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded-full border border-[#FF7A1A]/60 bg-[#141418]/95 px-4 py-2 text-[12.5px] font-medium text-[#FFC091] shadow-[0_12px_30px_rgba(0,0,0,0.6)] backdrop-blur-md">
-          Link copied to clipboard!
-        </div>
-      )}
     </div>
   );
 }

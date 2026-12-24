@@ -13,6 +13,7 @@ import { isVideoUrl } from '../ui/MediaThumb';
 import { ArtistAvatar } from '../ui/ArtistAvatar';
 import { VerifiedBadge } from '../ui/VerifiedBadge';
 import { formatCompactCount } from '../../lib/formatCount';
+import { openShareVideoModal } from '../share/ShareVideoModal';
 import {
   playVideoAutomatically,
   subscribeAudioUnlock,
@@ -37,7 +38,6 @@ export function CollectionReelModal() {
     toggleInteraction,
     openComments,
     openAddToPlaylist,
-    recordShare,
     recordView,
   } = usePlazzaData();
 
@@ -330,7 +330,7 @@ export function CollectionReelModal() {
 
                   <button
                     type="button"
-                    onClick={() => void recordShare(post.id)}
+                    onClick={() => openShareVideoModal(post.id)}
                     aria-label="Share"
                     className="flex flex-col items-center gap-1 active:scale-90"
                   >
