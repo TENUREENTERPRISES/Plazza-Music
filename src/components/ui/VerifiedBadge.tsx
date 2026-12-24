@@ -1,14 +1,15 @@
 interface VerifiedBadgeProps {
   className?: string;
-  variant?: 'light' | 'orange';
+  variant?: 'light' | 'orange' | 'red';
 }
 
 export function VerifiedBadge({
   className = 'h-[15px] w-[15px]',
   variant = 'light',
 }: VerifiedBadgeProps) {
-  const fill = variant === 'orange' ? '#FF7A1A' : '#F8F8FA';
-  const stroke = variant === 'orange' ? '#FFFFFF' : '#09090B';
+  const fill =
+    variant === 'red' ? '#EF4444' : variant === 'orange' ? '#FF7A1A' : '#F8F8FA';
+  const stroke = variant === 'light' ? '#09090B' : '#FFFFFF';
   return (
     <svg
       viewBox="0 0 20 20"

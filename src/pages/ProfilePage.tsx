@@ -15,8 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ProfileTabId, TabId } from '../types/plazza';
-import { PageHeader } from '../components/layout/PageHeader';
-import { ArtistAvatar } from '../components/ui/ArtistAvatar';
+import { PlazzaLogo } from '../components/ui/PlazzaLogo';
 import { VerifiedBadge } from '../components/ui/VerifiedBadge';
 import { MediaThumb } from '../components/ui/MediaThumb';
 import { usePlazzaData } from '../context/PlazzaDataContext';
@@ -177,168 +176,195 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#09090B]">
-      <PageHeader
-        title="Profile"
-        rightSlot={
-          <>
-            <button
-              type="button"
-              aria-label="Share profile"
-              className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
-            >
-              <Share className="h-[20px] w-[20px]" strokeWidth={1.85} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('settings')}
-              aria-label="Settings"
-              className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
-            >
-              <Settings className="h-[20px] w-[20px]" strokeWidth={1.85} />
-            </button>
-          </>
-        }
-      />
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#09090B]">
+      {/* Blurred Monochrome Concert Crowd & Spotlights Hero Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[275px] overflow-hidden"
+      >
+        <img
+          src="/images/live-concert.jpg"
+          alt=""
+          className="h-full w-full scale-105 object-cover object-center opacity-55 grayscale brightness-[0.5] contrast-125 blur-[2px]"
+        />
+        {/* Left spotlight beam */}
+        <div
+          className="absolute left-[10%] top-[42px] h-[140px] w-[140px] -rotate-[28deg] opacity-65 blur-[22px]"
+          style={{
+            background:
+              'radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.85) 0%, rgba(210,220,235,0.22) 45%, rgba(9,9,11,0) 75%)',
+          }}
+        />
+        {/* Right spotlight beam */}
+        <div
+          className="absolute right-[6%] top-[28px] h-[155px] w-[155px] rotate-[25deg] opacity-75 blur-[20px]"
+          style={{
+            background:
+              'radial-gradient(ellipse at 65% 20%, rgba(255,255,255,0.9) 0%, rgba(210,220,235,0.25) 45%, rgba(9,9,11,0) 75%)',
+          }}
+        />
+        {/* Smooth fade into #09090B */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(9,9,11,0.5) 0%, rgba(9,9,11,0.28) 42%, rgba(9,9,11,0.85) 82%, rgba(9,9,11,1) 100%)',
+          }}
+        />
+      </div>
 
-      <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-5">
-        {/* New Account Setup Prompt */}
+      {/* Top Brand Header Bar */}
+      <header className="safe-pt relative z-20 flex shrink-0 items-center justify-between px-4 pb-2">
+        <div className="flex items-center gap-2">
+          <PlazzaLogo className="h-[22px] w-[22px]" />
+          <span className="font-display text-[15px] font-bold tracking-[0.04em] text-white">
+            PLAZZA{' '}
+            <span className="font-semibold tracking-normal text-[#F04438]">
+              Music
+            </span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            aria-label="Share profile"
+            className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+          >
+            <Share className="h-[20px] w-[20px]" strokeWidth={1.85} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('settings')}
+            aria-label="Settings"
+            className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+          >
+            <Settings className="h-[20px] w-[20px]" strokeWidth={1.85} />
+          </button>
+        </div>
+      </header>
+
+      <div className="no-scrollbar relative z-10 flex-1 overflow-y-auto px-4 pb-5">
+        {/* Centered Profile Identity */}
+        <div className="flex flex-col items-center pt-3 text-center">
+          <div className="h-[106px] w-[106px] overflow-hidden rounded-full border-2 border-white/45 bg-[#16161B] shadow-[0_14px_34px_rgba(0,0,0,0.7)]">
+            <img
+              src={profileView.avatarUrl}
+              alt={profileView.name}
+              className="h-full w-full object-cover object-top"
+            />
+          </div>
+
+          <div className="mt-3.5 flex items-center justify-center gap-1.5">
+            <h2 className="font-display text-[25px] font-bold leading-tight tracking-[-0.015em] text-white">
+              {profileView.name}
+            </h2>
+            {profileView.verified && (
+              <VerifiedBadge variant="red" className="h-[18px] w-[18px]" />
+            )}
+          </div>
+
+          <p className="mt-0.5 text-[13px] text-[#9A9AA4]">
+            {profileView.handle}
+          </p>
+
+          <div className="mt-2.5 max-w-[300px] space-y-0.5 text-[13.5px] leading-[1.4] text-[#D4D4DC]">
+            <p>{profileView.bioLine1}</p>
+            {profileView.bioLine2 && (
+              <p className="flex items-center justify-center gap-1.5">
+                <span>{profileView.bioLine2}</span>
+                <Link2
+                  className="h-3.5 w-3.5 shrink-0 text-[#F04438]"
+                  strokeWidth={2.2}
+                />
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* 3-Column Stats with Vertical Dividers */}
+        <div className="mt-5 grid grid-cols-3 divide-x divide-white/[0.1] text-center">
+          <div className="px-2">
+            <p className="font-display text-[20px] font-bold leading-tight tabular-nums text-white">
+              {profileView.following}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[#9A9AA4]">Following</p>
+          </div>
+          <div className="px-2">
+            <p className="font-display text-[20px] font-bold leading-tight tabular-nums text-white">
+              {profileView.followers}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[#9A9AA4]">Followers</p>
+          </div>
+          <div className="px-2">
+            <p className="font-display text-[20px] font-bold leading-tight tabular-nums text-white">
+              {profileView.releases}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[#9A9AA4]">Releases</p>
+          </div>
+        </div>
+
+        {/* New Account Setup Prompt (only when pfp or bio incomplete) */}
         {!isViewingOther &&
           isSignedIn &&
           (() => {
             const setup = getProfileSetupStatus(currentArtist);
             if (!setup.needsSetup) return null;
             return (
-              <div className="mb-4 mt-1 rounded-2xl border border-[#FF7A1A]/55 bg-gradient-to-br from-[#2A1408]/95 via-[#171110] to-[#111115] p-4 shadow-[0_0_24px_rgba(255,107,26,0.16)]">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FF8A38]">
-                      Account Setup
-                    </p>
-                    <h3 className="font-display mt-0.5 text-[16px] font-bold text-white">
-                      Finish setting up your profile
-                    </h3>
-                    <p className="mt-0.5 text-[12px] text-[#C8C8D0]">
-                      Add a profile picture and bio so people can discover you on PLAZZA.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 space-y-2">
-                  <div className="flex items-center gap-2.5 text-[12.5px]">
+              <div className="mt-4 rounded-2xl border border-[#F04438]/45 bg-[#161214]/95 p-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F04438]">
+                  Finish setting up your profile
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px]">
+                  <span className="inline-flex items-center gap-1.5">
                     {setup.hasCustomPfp ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                     ) : (
-                      <Camera className="h-4 w-4 shrink-0 text-[#FF8A38]" />
+                      <Camera className="h-3.5 w-3.5 text-[#F04438]" />
                     )}
                     <span
                       className={
                         setup.hasCustomPfp
-                          ? 'text-[#9A9AA4] line-through'
+                          ? 'text-[#8E8E98] line-through'
                           : 'font-medium text-white'
                       }
                     >
-                      Add a profile picture
+                      Add profile picture
                     </span>
-                  </div>
-                  <div className="flex items-center gap-2.5 text-[12.5px]">
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
                     {setup.hasCustomBio ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                     ) : (
-                      <FileText className="h-4 w-4 shrink-0 text-[#FF8A38]" />
+                      <FileText className="h-3.5 w-3.5 text-[#F04438]" />
                     )}
                     <span
                       className={
                         setup.hasCustomBio
-                          ? 'text-[#9A9AA4] line-through'
+                          ? 'text-[#8E8E98] line-through'
                           : 'font-medium text-white'
                       }
                     >
                       Write your bio
                     </span>
-                  </div>
+                  </span>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={openEditProfile}
-                  className="mt-3.5 w-full rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] py-2 text-[13px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
-                >
-                  Complete Profile
-                </button>
               </div>
             );
           })()}
 
-        {/* Profile Identity Row */}
-        <div className="flex items-center gap-4 pt-1">
-          <ArtistAvatar
-            src={profileView.avatarUrl}
-            alt={profileView.name}
-            size={80}
-            ring
-          />
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="font-display truncate text-[21px] font-bold leading-tight text-[#F8F8FA]">
-                {profileView.name}
-              </h2>
-              {profileView.verified && (
-                <VerifiedBadge className="h-[16px] w-[16px]" />
-              )}
-            </div>
-            <p className="mt-0.5 text-[13.5px] text-[#B4B4BE]">
-              {profileView.handle}
-            </p>
-          </div>
-        </div>
-
-        {/* 3-Column Stats */}
-        <div className="mt-5 grid grid-cols-3 text-center">
-          <div>
-            <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
-              {profileView.followers}
-            </p>
-            <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Followers</p>
-          </div>
-          <div>
-            <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
-              {profileView.following}
-            </p>
-            <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Following</p>
-          </div>
-          <div>
-            <p className="font-display text-[17.5px] font-bold leading-tight text-[#F8F8FA]">
-              {profileView.releases}
-            </p>
-            <p className="mt-0.5 text-[11.5px] text-[#B4B4BE]">Releases</p>
-          </div>
-        </div>
-
-        {/* Bio */}
-        <div className="mt-4 space-y-0.5 text-[12.5px] leading-[1.45] text-[#E5E5EA]">
-          <p>{profileView.bioLine1}</p>
-          {profileView.bioLine2 && (
-            <p className="flex items-center gap-1.5">
-              <span>{profileView.bioLine2}</span>
-              <Link2
-                className="h-3.5 w-3.5 shrink-0 text-[#FF7A1A]"
-                strokeWidth={2.2}
-              />
-            </p>
-          )}
-        </div>
-
         {/* Edit Profile / Follow + Analytics Row */}
-        <div className="mt-3.5 flex items-center gap-2.5">
+        <div className="mt-5 flex items-center gap-2.5">
           {isViewingOther ? (
             <button
               type="button"
-              onClick={() => void toggleInteraction('artist', profileView.id, 'follow')}
-              className={`flex-1 rounded-full py-[9px] text-[13.5px] font-semibold transition-all active:scale-[0.98] ${
+              onClick={() =>
+                void toggleInteraction('artist', profileView.id, 'follow')
+              }
+              className={`h-[44px] flex-1 rounded-full text-[14px] font-semibold transition-all active:scale-[0.98] ${
                 hasInteraction('artist', profileView.id, 'follow')
                   ? 'border border-white/25 bg-white/10 text-white'
-                  : 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.4)]'
+                  : 'bg-[#F04438] text-white shadow-[0_0_16px_rgba(240,68,56,0.38)]'
               }`}
             >
               {hasInteraction('artist', profileView.id, 'follow')
@@ -349,7 +375,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
             <button
               type="button"
               onClick={openEditProfile}
-              className="flex-1 rounded-full border border-white/[0.12] bg-[#16161A] py-[9px] text-[13.5px] font-semibold text-[#F8F8FA] transition-colors hover:border-white/25 active:scale-[0.98]"
+              className="h-[44px] flex-1 rounded-full border border-white/[0.14] bg-[#161619] text-[14px] font-semibold text-white transition-colors hover:border-white/25 active:scale-[0.98]"
             >
               Edit Profile
             </button>
@@ -357,7 +383,7 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="flex-1 rounded-full bg-gradient-to-r from-[#FF822E] to-[#F25C05] py-[9px] text-[13.5px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] active:scale-[0.98]"
+              className="h-[44px] flex-1 rounded-full bg-[#F04438] text-[14px] font-semibold text-white active:scale-[0.98]"
             >
               Sign In
             </button>
@@ -366,14 +392,14 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
             type="button"
             onClick={() => onNavigate('studio')}
             aria-label="Open Studio analytics"
-            className="flex h-[39px] w-[44px] shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#16161A] text-[#F8F8FA] transition-colors hover:border-[#FF7A1A]/50 active:scale-95"
+            className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border border-white/[0.14] bg-[#161619] text-white transition-colors hover:border-white/25 active:scale-95"
           >
-            <BarChart2 className="h-[18px] w-[18px]" strokeWidth={2} />
+            <BarChart2 className="h-[19px] w-[19px]" strokeWidth={2} />
           </button>
         </div>
 
-        {/* 4 Category Tabs */}
-        <div className="mt-4 flex items-center justify-between gap-1">
+        {/* 4 Underline Category Tabs */}
+        <div className="mt-5 grid grid-cols-4 border-b border-white/[0.08]">
           {PROFILE_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -381,25 +407,58 @@ export function ProfilePage({ onNavigate, initialTab = 'content' }: ProfilePageP
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full px-3.5 py-[6px] text-[12.5px] font-semibold transition-all ${
+                className={`relative pb-3 pt-1 text-center text-[13.5px] transition-colors ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_14px_rgba(255,107,26,0.4)]'
-                    : 'text-[#C8C8D0] hover:text-white'
+                    ? 'font-semibold text-white'
+                    : 'font-normal text-[#9A9AA4] hover:text-white'
                 }`}
               >
                 {tab.label}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#EF4444] transition-all duration-200 ${
+                    isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+                  }`}
+                />
               </button>
             );
           })}
         </div>
 
         {/* Tab Content */}
-        <div className="mt-3.5">
+        <div className="mt-4">
           {activeTab === 'content' && (
             contentGrid.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-[#A4A4AE]">
-                No uploaded videos yet.
-              </p>
+              <div className="flex flex-col items-center py-12 text-center">
+                {/* 3x3 subtle grid icon matching reference */}
+                <div
+                  aria-hidden="true"
+                  className="grid grid-cols-3 gap-1.5"
+                >
+                  {Array.from({ length: 9 }).map((_, i) => (
+                    <span
+                      key={i}
+                      className="h-[19px] w-[19px] rounded-[4px] bg-white/[0.09]"
+                    />
+                  ))}
+                </div>
+                <p className="font-display mt-5 text-[16px] font-bold text-white">
+                  No content yet
+                </p>
+                <p className="mt-1 text-[12.5px] text-[#8E8E98]">
+                  Your videos and music will appear here.
+                </p>
+                {!isViewingOther && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('studio')}
+                    className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#EF4444]/85 bg-[#1B0E10]/85 px-7 py-2 text-[13.5px] font-semibold text-white transition-transform active:scale-95"
+                  >
+                    <Plus className="h-4 w-4" strokeWidth={2.2} />
+                    <span>Create</span>
+                  </button>
+                )}
+              </div>
             ) : (
             <div className="grid grid-cols-3 gap-2">
               {contentGrid.map((video) => (
