@@ -65,10 +65,14 @@ export function EditProfileModal() {
 
   const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
       setError('Banner image must be under 15 MB.');
       return;
+    }
+    if (bannerUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(bannerUrl);
     }
     setBannerFile(file);
     setBannerUrl(URL.createObjectURL(file));
@@ -180,7 +184,7 @@ export function EditProfileModal() {
               <p className="text-[12px] font-medium text-white">Profile Banner</p>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#18181D] px-3 py-1 text-[11.5px] font-medium text-[#E5E5EA] hover:border-[#FF7A1A]/60 hover:text-white">
                 <ImagePlus className="h-3.5 w-3.5 text-[#FF8A38]" />
-                <span>Upload Photo</span>
+                <span>{bannerFile || (bannerUrl && !bannerUrl.startsWith('/images/')) ? 'Change Photo' : 'Upload Photo'}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -189,7 +193,7 @@ export function EditProfileModal() {
                 />
               </label>
             </div>
-            <div className="relative h-[84px] w-full overflow-hidden rounded-xl border border-white/[0.12] bg-[#18181D]">
+            <label className="group relative block h-[84px] w-full cursor-pointer overflow-hidden rounded-xl border border-white/[0.12] bg-[#18181D]">
               <img
                 src={bannerUrl || '/images/live-concert.jpg'}
                 alt="Profile banner preview"
@@ -199,7 +203,17 @@ export function EditProfileModal() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"
               />
-            </div>
+              <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/65 px-2.5 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-sm">
+                <Camera className="h-3 w-3 text-[#FF8A38]" />
+                Tap to change
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleBannerChange}
+                className="hidden"
+              />
+            </label>
             <div className="grid grid-cols-4 gap-2">
               {BANNER_PRESETS.map((preset) => {
                 const selected = !bannerFile && bannerUrl === preset.url;
