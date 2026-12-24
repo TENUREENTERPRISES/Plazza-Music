@@ -4,7 +4,6 @@ import {
   Crown,
   Eye,
   Heart,
-  Trophy,
   User,
 } from 'lucide-react';
 import type { TabId } from '../types/plazza';
@@ -198,12 +197,11 @@ export function HallOfFamePage({
               </button>
 
               <div className="flex flex-col items-center text-center">
-                <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/40 bg-gradient-to-br from-amber-300/25 via-[#FF7A1A]/30 to-[#F25C05]/20 shadow-[0_0_24px_rgba(255,153,36,0.4)]">
-                  <Trophy
-                    className="h-4.5 w-4.5 text-amber-300"
-                    strokeWidth={2}
-                  />
-                </div>
+                <img
+                  src="/images/plazza-hall-of-fame-emblem.png"
+                  alt="PLAZZA Hall of Fame 100 Emblem"
+                  className="mb-1 h-[76px] w-[76px] object-contain drop-shadow-[0_0_20px_rgba(255,180,45,0.45)] sm:h-[88px] sm:w-[88px]"
+                />
                 <h1 className="font-display bg-gradient-to-b from-white via-[#FFF5E4] to-[#FFAE6B] bg-clip-text text-[26px] font-extrabold leading-tight tracking-[-0.025em] text-transparent sm:text-[32px]">
                   PLAZZA Hall of Fame
                 </h1>
