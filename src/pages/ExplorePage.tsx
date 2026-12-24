@@ -1,24 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  AudioWaveform,
   Bell,
   Calendar,
-  ChevronDown,
-  Compass,
+  ChevronRight,
   Flame,
+  Heart,
+  ListMusic,
+  MoreHorizontal,
   Music2,
-  Pause,
   Play,
+  Repeat,
+  Scan,
   Search,
   User,
+  Video,
   X,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
-import { GENRES } from '../data/genres';
-import type { ExploreCategoryId, TabId } from '../types/plazza';
-import { PageHeader } from '../components/layout/PageHeader';
-import { SectionHeader } from '../components/ui/SectionHeader';
+import type { TabId } from '../types/plazza';
+import { PlazzaLogo } from '../components/ui/PlazzaLogo';
 import { ArtistAvatar } from '../components/ui/ArtistAvatar';
 import { MediaThumb } from '../components/ui/MediaThumb';
+import { VerifiedBadge } from '../components/ui/VerifiedBadge';
+import { openReportContentModal } from '../components/report/ReportContentModal';
 import { usePlazzaData } from '../context/PlazzaDataContext';
 
 interface ExplorePageProps {
@@ -26,16 +32,18 @@ interface ExplorePageProps {
 }
 
 type SearchFilterTab = 'all' | 'videos' | 'artists' | 'songs';
+type ExploreCategoryTab = 'for-you' | 'releases' | 'artists' | 'playlists';
+type TrendingFilterTab = 'songs' | 'videos' | 'playlists';
 
-const CATEGORIES: {
-  id: ExploreCategoryId;
+const CATEGORY_TILES: {
+  id: ExploreCategoryTab;
   label: string;
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
-  { id: 'trending', label: 'Trending', icon: Flame },
+  { id: 'for-you', label: 'For You', icon: Flame },
+  { id: 'releases', label: 'Releases', icon: Calendar },
   { id: 'artists', label: 'Artists', icon: User },
-  { id: 'releases', label: 'Releases', icon: Compass },
-  { id: 'anticipated', label: 'Anticipated', icon: Calendar },
+  { id: 'playlists', label: 'Playlists', icon: ListMusic },
 ];
 
 const SEARCH_TABS: { id: SearchFilterTab; label: string }[] = [
@@ -45,50 +53,70 @@ const SEARCH_TABS: { id: SearchFilterTab; label: string }[] = [
   { id: 'songs', label: 'Songs' },
 ];
 
+const HERO_SLIDES = [
+  {
+    eyebrow: 'PLAZZA RANKINGS',
+    title: 'Explore Rising Talent',
+    body: 'Discover top accounts, fastest growing artists and the most liked music on PLAZZA.',
+    cta: 'View Rankings',
+    image: '/images/live-concert.jpg',
+  },
+  {
+    eyebrow: 'NEW RELEASES',
+    title: 'Fresh Studio Drops',
+    body: 'Stream newly uploaded sessions, live vocals, and original tracks from rising creators.',
+    cta: 'Explore Drops',
+    image: '/images/kairo-desktop-live.jpg',
+  },
+  {
+    eyebrow: 'COMMUNITY PICKS',
+    title: 'Top Curated Sounds',
+    body: 'Save your favourite performances and listen anywhere with background playlist playback.',
+    cta: 'Open Feed',
+    image: '/images/skyline-silhouette.jpg',
+  },
+];
+
+const FALLBACK_PLAYLIST_COVERS = [
+  '/images/live-concert.jpg',
+  '/images/skyline-silhouette.jpg',
+  '/images/studio-headphones.jpg',
+  '/images/noah-featured.jpg',
+];
+
 export function ExplorePage({ onNavigate }: ExplorePageProps) {
   const {
     artists: dbArtists,
     posts: dbPosts,
-    releases: dbReleases,
+    playlists: dbPlaylists,
+    currentArtist,
     setViewingArtistId,
     setSelectedPostId,
     openNotifications,
     unreadNotificationsCount,
+    hasInteraction,
+    toggleInteraction,
   } = usePlazzaData();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [searchTab, setSearchTab] = useState<SearchFilterTab>('all');
-  const [activeCategory, setActiveCategory] = useState<ExploreCategoryId>('trending');
-  const [featuredIndex, setFeaturedIndex] = useState(0);
-  const [isPlayingFeatured, setIsPlayingFeatured] = useState(false);
-  const [selectedGenre, setSelectedGenre] = useState('Pop');
+  const [activeCategory, setActiveCategory] = useState<ExploreCategoryTab>('for-you');
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [trendingTab, setTrendingTab] = useState<TrendingFilterTab>('songs');
+  const trendingSectionRef = useRef<HTMLElement | null>(null);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const isSearching = trimmedQuery.length > 0;
-  const artistLookupForFeatured = useMemo(
-    () => new Map(dbArtists.map((a) => [a.id, a])),
-    [dbArtists],
-  );
-  const featuredReleases = useMemo(
-    () =>
-      dbReleases.map((r) => ({
-        id: r.id,
-        artist: artistLookupForFeatured.get(r.artist_id)?.full_name ?? 'Artist',
-        title: r.title,
-        subtitle: r.subtitle || r.release_type,
-        imageUrl: r.cover_url,
-      })),
-    [dbReleases, artistLookupForFeatured],
-  );
-  const activeFeatured = featuredReleases[featuredIndex] ?? featuredReleases[0] ?? null;
 
   const allArtists = useMemo(
     () =>
       dbArtists.map((a) => ({
         id: a.id,
-        displayName: a.display_name,
+        displayName: a.display_name || a.full_name,
         fullName: a.full_name,
         handle: a.handle,
         genre: a.genre,
+        verified: a.verified,
         avatarUrl: a.avatar_url,
         followers:
           typeof a.followers_count === 'number' && a.followers_count > 0
@@ -107,11 +135,6 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
     () => dbPosts.filter((p) => p.status === 'published'),
     [dbPosts],
   );
-
-  const filteredGenres = useMemo(() => {
-    if (!trimmedQuery) return GENRES;
-    return GENRES.filter((g) => g.toLowerCase().includes(trimmedQuery));
-  }, [trimmedQuery]);
 
   const filteredArtists = useMemo(() => {
     if (!trimmedQuery) return allArtists;
@@ -153,6 +176,58 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
     });
   }, [publishedPosts, trimmedQuery, artistLookup]);
 
+  const topPlaylistsCards = useMemo(() => {
+    if (dbPlaylists.length > 0) {
+      return dbPlaylists.map((pl, idx) => ({
+        id: pl.id,
+        title: pl.title,
+        subtitle: `${pl.track_count} ${pl.track_count === 1 ? 'track' : 'tracks'}`,
+        coverUrl:
+          pl.cover_url ||
+          FALLBACK_PLAYLIST_COVERS[idx % FALLBACK_PLAYLIST_COVERS.length],
+        postId: publishedPosts[idx]?.id ?? null,
+      }));
+    }
+    return publishedPosts.slice(0, 6).map((p, idx) => ({
+      id: p.id,
+      title: p.track_title || p.title,
+      subtitle: `${p.views_label || p.likes_label || '0'} plays`,
+      coverUrl:
+        p.mobile_media_url ||
+        p.media_url ||
+        FALLBACK_PLAYLIST_COVERS[idx % FALLBACK_PLAYLIST_COVERS.length],
+      postId: p.id,
+    }));
+  }, [dbPlaylists, publishedPosts]);
+
+  const trendingRows = useMemo(() => {
+    if (trendingTab === 'playlists') {
+      return topPlaylistsCards.slice(0, 5).map((pl) => ({
+        id: pl.id,
+        title: pl.title,
+        subtitle: pl.subtitle,
+        mediaUrl: pl.coverUrl,
+        postId: pl.postId,
+      }));
+    }
+    const sorted = [...publishedPosts].sort(
+      (a, b) => (b.likes_count ?? 0) - (a.likes_count ?? 0),
+    );
+    return sorted.slice(0, 6).map((p) => {
+      const artist = artistLookup.get(p.artist_id);
+      return {
+        id: p.id,
+        title:
+          trendingTab === 'songs'
+            ? p.track_title || p.title
+            : p.title || p.caption_line_1,
+        subtitle: artist?.fullName ?? 'PLAZZA Artist',
+        mediaUrl: p.mobile_media_url || p.media_url,
+        postId: p.id,
+      };
+    });
+  }, [trendingTab, topPlaylistsCards, publishedPosts, artistLookup]);
+
   const openArtist = (id: string) => {
     setViewingArtistId(id);
     onNavigate('profile');
@@ -163,52 +238,119 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
     onNavigate('discover');
   };
 
-  return (
-    <div className="flex h-full w-full flex-col bg-[#09090B]">
-      <PageHeader
-        title="Explore"
-        rightSlot={
-          <button
-            type="button"
-            onClick={openNotifications}
-            aria-label="Notifications"
-            className="relative text-white/95 transition-opacity hover:opacity-80 active:scale-95"
-          >
-            <Bell className="h-[21px] w-[21px]" strokeWidth={1.8} />
-            {unreadNotificationsCount > 0 && (
-              <span className="absolute -right-[1px] -top-[1px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
-            )}
-          </button>
-        }
-      />
+  const activeSlide = HERO_SLIDES[heroIndex] ?? HERO_SLIDES[0];
 
-      <div className="no-scrollbar flex-1 space-y-[18px] overflow-y-auto px-4 pb-5">
-        {/* Search Input */}
-        <label className="flex h-[42px] w-full items-center gap-2.5 rounded-full border border-white/[0.1] bg-[#141418] px-3.5 transition-colors focus-within:border-[#FF7A1A]/60">
-          <Search className="h-[17px] w-[17px] shrink-0 text-[#A4A4AE]" strokeWidth={1.9} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search artists, songs, videos, genres..."
-            className="w-full bg-transparent text-[13.5px] text-white placeholder-[#8E8E98] outline-none"
-          />
-          {isSearching && (
+  return (
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#070709]">
+      {/* Subtle Top-Right Diagonal Stage Spotlight Beam */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[230px] overflow-hidden"
+      >
+        <div
+          className="absolute -right-8 -top-12 h-[220px] w-[300px] rotate-[24deg] opacity-40 blur-[44px]"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(210, 224, 255, 0.55) 0%, rgba(120, 150, 200, 0.2) 45%, rgba(7, 7, 9, 0) 78%)',
+          }}
+        />
+      </div>
+
+      {/* Main Scrollable Content */}
+      <div className="no-scrollbar relative z-10 flex-1 overflow-y-auto px-4 pb-5">
+        {/* Top Brand + Notifications + Avatar Row */}
+        <header className="safe-pt flex items-center justify-between pb-1">
+          <div className="flex items-center gap-2">
+            <PlazzaLogo className="h-[22px] w-[22px]" />
+            <span className="font-display text-[15px] font-bold tracking-[0.04em] text-white">
+              PLAZZA{' '}
+              <span className="font-semibold tracking-normal text-[#F04438]">
+                Music
+              </span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="rounded-full p-0.5 text-[#A4A4AE]"
+              onClick={openNotifications}
+              aria-label="Notifications"
+              className="relative text-white/95 transition-opacity hover:opacity-80 active:scale-95"
             >
-              <X className="h-4 w-4" />
+              <Bell className="h-[22px] w-[22px]" strokeWidth={1.85} />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute -right-[1px] -top-[1px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
+              )}
             </button>
-          )}
-        </label>
 
-        {/* Live Search Results Panel on Mobile */}
+            <button
+              type="button"
+              onClick={() => {
+                setViewingArtistId(null);
+                onNavigate('profile');
+              }}
+              aria-label="Open profile"
+              className="flex h-[34px] w-[34px] items-center justify-center overflow-hidden rounded-full border-[1.5px] border-[#FF7A1A] bg-[#16161B] p-[1.5px] active:scale-95"
+            >
+              {currentArtist?.avatar_url ? (
+                <img
+                  src={currentArtist.avatar_url}
+                  alt={currentArtist.full_name}
+                  className="h-full w-full rounded-full object-cover object-top"
+                />
+              ) : (
+                <User className="h-4 w-4 text-[#D4D4DC]" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Page Title + Subtitle */}
+        <div className="mt-1">
+          <h1 className="font-display text-[30px] font-bold leading-[1.08] tracking-[-0.025em] text-white">
+            Discover
+          </h1>
+          <p className="mt-1 text-[13px] font-normal text-[#B8B8C2]">
+            Find, listen, watch and explore.
+          </p>
+        </div>
+
+        {/* Search Input Pill */}
+        <div className="mt-3.5">
+          <label className="flex h-[44px] w-full items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#15151A]/90 px-3.5 backdrop-blur-md transition-colors focus-within:border-[#FF7A1A]/65">
+            <Search
+              className="h-[18px] w-[18px] shrink-0 text-[#A4A4AE]"
+              strokeWidth={1.9}
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search artists, songs, videos, playlists..."
+              className="w-full bg-transparent text-[13.5px] text-white placeholder-[#8E8E98] outline-none"
+            />
+            {isSearching ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="rounded-full p-0.5 text-[#A4A4AE] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : (
+              <Scan
+                className="h-[18px] w-[18px] shrink-0 text-[#B4B4BE]"
+                strokeWidth={1.8}
+              />
+            )}
+          </label>
+        </div>
+
+        {/* Live Search Results Panel */}
         {isSearching && (
-          <section className="space-y-3 rounded-2xl border border-[#FF7A1A]/35 bg-[#121216] p-3.5">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <section className="mt-3.5 space-y-3 rounded-2xl border border-[#FF7A1A]/35 bg-[#121216] p-3.5">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
               {SEARCH_TABS.map((tab) => {
                 const active = searchTab === tab.id;
                 return (
@@ -241,7 +383,12 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
                       onClick={() => openArtist(a.id)}
                       className="flex w-full items-center gap-3 rounded-xl bg-[#18181D] p-2 text-left"
                     >
-                      <ArtistAvatar src={a.avatarUrl} alt={a.fullName} size={38} ring />
+                      <ArtistAvatar
+                        src={a.avatarUrl}
+                        alt={a.fullName}
+                        size={38}
+                        ring
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-semibold text-white">
                           {a.fullName}
@@ -261,27 +408,31 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
                   <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#FF9B4A]">
                     Videos
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {matchingVideos.map((p) => (
+                  {matchingVideos.slice(0, 6).map((v) => {
+                    const creator = artistLookup.get(v.artist_id);
+                    return (
                       <button
-                        key={p.id}
+                        key={v.id}
                         type="button"
-                        onClick={() => openPost(p.id)}
-                        className="relative aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-black text-left"
+                        onClick={() => openPost(v.id)}
+                        className="flex w-full items-center gap-3 rounded-xl bg-[#18181D] p-2 text-left"
                       >
                         <MediaThumb
-                          src={p.media_url}
-                          alt={p.title}
-                          className="h-full w-full object-cover"
+                          src={v.mobile_media_url || v.media_url}
+                          alt={v.title}
+                          className="h-11 w-11 shrink-0 rounded-lg object-cover"
                         />
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2">
-                          <p className="truncate text-[11px] font-semibold text-white">
-                            {p.title}
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-white">
+                            {v.title}
+                          </p>
+                          <p className="truncate text-[11px] text-[#A4A4AE]">
+                            {creator?.fullName ?? 'Creator'} · {v.track_title}
                           </p>
                         </div>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -291,194 +442,456 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
                   <p className="text-[10.5px] font-semibold uppercase tracking-wider text-[#FF9B4A]">
                     Songs
                   </p>
-                  {matchingSongs.map((s) => (
-                    <button
-                      key={`ms-${s.id}`}
-                      type="button"
-                      onClick={() => openPost(s.id)}
-                      className="flex w-full items-center gap-2.5 rounded-xl bg-[#18181D] p-2 text-left"
-                    >
-                      <Music2 className="h-4 w-4 shrink-0 text-[#FF7A1A]" />
-                      <span className="truncate text-[12.5px] font-medium text-white">
-                        {s.track_title || s.title}
-                      </span>
-                    </button>
-                  ))}
+                  {matchingSongs.slice(0, 6).map((s) => {
+                    const creator = artistLookup.get(s.artist_id);
+                    return (
+                      <button
+                        key={`song-${s.id}`}
+                        type="button"
+                        onClick={() => openPost(s.id)}
+                        className="flex w-full items-center gap-3 rounded-xl bg-[#18181D] p-2 text-left"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FF7A1A]/15 text-[#FF8A38]">
+                          <Music2 className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-white">
+                            {s.track_title || s.title}
+                          </p>
+                          <p className="truncate text-[11px] text-[#A4A4AE]">
+                            {creator?.fullName ?? 'Artist'}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
             {filteredArtists.length === 0 &&
               matchingVideos.length === 0 &&
               matchingSongs.length === 0 && (
-                <p className="py-4 text-center text-[12px] text-[#A4A4AE]">
-                  No matches found.
+                <p className="py-2 text-center text-[12.5px] text-[#9A9AA4]">
+                  No results found for &ldquo;{searchQuery}&rdquo;.
                 </p>
               )}
           </section>
         )}
 
-        {/* 4 Circular Category Buttons */}
-        <div className="grid grid-cols-4 gap-2 pt-0.5">
-          {CATEGORIES.map(({ id, label, icon: Icon }) => {
+        {/* Hero Banner Card — PLAZZA RANKINGS */}
+        <section className="relative mt-4 h-[172px] w-full overflow-hidden rounded-[20px] border border-white/[0.12] bg-[#0D0D11]">
+          <img
+            src={activeSlide.image}
+            alt={activeSlide.title}
+            className="absolute inset-0 h-full w-full object-cover object-right"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(10,10,13,0.97) 0%, rgba(10,10,13,0.86) 44%, rgba(10,10,13,0.28) 76%, rgba(10,10,13,0.12) 100%)',
+            }}
+          />
+          <div className="relative z-10 flex h-full flex-col justify-between p-4">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FF8A38]">
+                {activeSlide.eyebrow}
+              </p>
+              <h2 className="font-display mt-1 text-[21px] font-bold leading-tight tracking-[-0.015em] text-white">
+                {activeSlide.title}
+              </h2>
+              <p className="mt-1.5 max-w-[198px] text-[12px] leading-[1.35] text-[#D4D4DC]">
+                {activeSlide.body}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  trendingSectionRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] px-4 py-1.5 text-[12px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
+              >
+                <span>{activeSlide.cta}</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </button>
+
+              <div className="flex items-center gap-1.5 pr-1">
+                {HERO_SLIDES.map((s, idx) => (
+                  <button
+                    key={s.eyebrow}
+                    type="button"
+                    aria-label={`Slide ${idx + 1}`}
+                    onClick={() => setHeroIndex(idx)}
+                    className={`h-[6px] w-[6px] rounded-full transition-colors ${
+                      idx === heroIndex ? 'bg-[#FF7A1A]' : 'bg-white/35'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4 Category Tiles */}
+        <section className="mt-3.5 grid grid-cols-4 gap-2">
+          {CATEGORY_TILES.map(({ id, label, icon: Icon }) => {
             const isActive = activeCategory === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveCategory(id)}
-                className="flex flex-col items-center gap-2 outline-none transition-transform active:scale-95"
+                onClick={() => {
+                  setActiveCategory(id);
+                  if (id === 'playlists') setTrendingTab('playlists');
+                  else if (id === 'releases') setTrendingTab('songs');
+                }}
+                className={`flex h-[58px] flex-col items-center justify-center gap-1 rounded-[14px] border transition-all active:scale-95 ${
+                  isActive
+                    ? 'border-[#FF7A1A] bg-gradient-to-b from-[#3A1C0A] to-[#1A0D06] text-white shadow-[0_0_14px_rgba(255,107,26,0.22)]'
+                    : 'border-white/[0.1] bg-[#141418] text-[#D4D4DC] hover:border-white/20'
+                }`}
               >
-                <span
-                  className={`flex h-[58px] w-[58px] items-center justify-center rounded-full transition-all ${
-                    isActive
-                      ? 'border border-[#FF7A1A]/50 bg-[#1B120D] shadow-[0_0_22px_rgba(255,107,26,0.3)]'
-                      : 'border border-white/[0.12] bg-[#151519] hover:border-white/25'
+                <Icon
+                  className={`h-[18px] w-[18px] ${
+                    isActive ? 'text-white' : 'text-[#E5E5EA]'
                   }`}
-                >
-                  <Icon
-                    strokeWidth={1.9}
-                    className={`h-[24px] w-[24px] ${
-                      isActive
-                        ? 'fill-[#FF7A1A]/85 text-[#FF9B4A] drop-shadow-[0_0_10px_rgba(255,122,26,0.7)]'
-                        : 'text-[#F0F0F4]'
-                    }`}
-                  />
-                </span>
-                <span
-                  className={`text-[11.5px] font-medium leading-none ${
-                    isActive ? 'text-[#FF8A38]' : 'text-[#D4D4DC]'
-                  }`}
-                >
+                  strokeWidth={1.9}
+                />
+                <span className="text-[11px] font-medium leading-none">
                   {label}
                 </span>
               </button>
             );
           })}
-        </div>
+        </section>
 
-        {/* Featured Release Hero Carousel */}
-        {activeFeatured && (
-        <section className="space-y-2.5">
-          <SectionHeader title="Featured Release" />
-          <div className="relative h-[168px] w-full overflow-hidden rounded-2xl border border-white/[0.1] bg-[#131317]">
-            <img
-              src={activeFeatured.imageUrl}
-              alt={`${activeFeatured.artist} - ${activeFeatured.title}`}
-              className="h-full w-full object-cover object-center transition-all duration-300"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(9,9,11,0.05) 0%, rgba(9,9,11,0.18) 50%, rgba(9,9,11,0.88) 100%)',
-              }}
-            />
-            <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between">
-              <div className="min-w-0">
-                <p className="font-display truncate text-[17.5px] font-bold leading-tight text-white">
-                  {activeFeatured.artist}
-                </p>
-                <p className="truncate text-[13px] text-[#E5E5EA]/90">
-                  {activeFeatured.title}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPlayingFeatured((prev) => !prev)}
-                aria-label={isPlayingFeatured ? 'Pause featured release' : 'Play featured release'}
-                className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FF8B3D] to-[#E95606] text-white shadow-[0_0_18px_rgba(255,107,26,0.55)] transition-transform active:scale-90"
-              >
-                {isPlayingFeatured ? (
-                  <Pause className="h-[17px] w-[17px] fill-white" />
-                ) : (
-                  <Play className="h-[17px] w-[17px] translate-x-[1px] fill-white" />
-                )}
-              </button>
+        {/* Top Playlists Section */}
+        <section className="mt-5">
+          <div className="mb-2.5 flex items-end justify-between">
+            <div>
+              <h2 className="font-display text-[17px] font-bold leading-tight text-white">
+                Top Playlists
+              </h2>
+              <p className="mt-0.5 text-[11.5px] text-[#9A9AA4]">
+                The most played and liked playlists on PLAZZA.
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('profile')}
+              className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#FF8A38] hover:text-[#FFB076]"
+            >
+              <span>See All</span>
+              <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+            </button>
           </div>
 
-          <div className="flex items-center justify-center gap-1.5 pt-0.5">
-            {featuredReleases.map((release, idx) => {
-              const active = idx === featuredIndex;
-              return (
-                <button
-                  key={release.id}
-                  type="button"
-                  onClick={() => {
-                    setFeaturedIndex(idx);
-                    setIsPlayingFeatured(false);
-                  }}
-                  aria-label={`View featured release ${idx + 1}`}
-                  className={`h-[5px] rounded-full transition-all ${
-                    active
-                      ? 'w-3.5 bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.65)]'
-                      : 'w-[5px] bg-white/30 hover:bg-white/50'
-                  }`}
+          <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4">
+            {topPlaylistsCards.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => {
+                  if (pl.postId) openPost(pl.postId);
+                  else onNavigate('discover');
+                }}
+                className="relative h-[120px] w-[114px] shrink-0 overflow-hidden rounded-[14px] border border-white/[0.1] bg-[#141418] text-left transition-transform active:scale-95"
+              >
+                <MediaThumb
+                  src={pl.coverUrl}
+                  alt={pl.title}
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
-              );
-            })}
-          </div>
-        </section>
-        )}
-
-        {/* Genres 2×4 Pill Grid */}
-        <section className="space-y-2.5">
-          <SectionHeader title="Genres" actionLabel="See All" />
-          <div className="grid grid-cols-4 gap-2">
-            {filteredGenres.map((genre) => {
-              const isSelected = selectedGenre === genre;
-              const isMore = genre === 'More';
-              return (
-                <button
-                  key={genre}
-                  type="button"
-                  onClick={() => {
-                    if (!isMore) {
-                      setSelectedGenre(genre);
-                      setSearchQuery(genre);
-                    }
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(8,8,10,0.08) 0%, rgba(8,8,10,0.45) 52%, rgba(8,8,10,0.92) 100%)',
                   }}
-                  className={`flex h-[32px] items-center justify-center gap-0.5 rounded-full px-1.5 text-[12px] font-medium transition-all active:scale-95 ${
-                    isSelected
-                      ? 'border border-[#FF7A1A] bg-[#FF7A1A]/18 text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
-                      : 'border border-white/[0.1] bg-[#141418] text-[#E5E5EA] hover:border-white/25'
-                  }`}
-                >
-                  <span className="truncate">{genre}</span>
-                  {isMore && <ChevronDown className="h-3 w-3 shrink-0 text-[#A4A4AE]" />}
-                </button>
-              );
-            })}
+                />
+                <div className="relative z-10 flex h-full flex-col justify-end p-2">
+                  <div className="flex items-center gap-1">
+                    <span className="truncate text-[11.5px] font-semibold leading-tight text-white">
+                      {pl.title}
+                    </span>
+                    <VerifiedBadge
+                      variant="orange"
+                      className="h-[11px] w-[11px]"
+                    />
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between">
+                    <span className="truncate text-[10px] text-[#C8C8D0]">
+                      {pl.subtitle}
+                    </span>
+                    <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border border-white/65 bg-black/50 text-white">
+                      <Play className="h-2.5 w-2.5 translate-x-[0.5px] fill-current" />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
           </div>
         </section>
 
-        {/* Trending Artists Row */}
-        <section className="space-y-3">
-          <SectionHeader
-            title="Trending Artists"
-            actionLabel="See All"
-            onAction={() => onNavigate('profile')}
-          />
-          <div className="grid grid-cols-4 gap-2">
-            {allArtists.slice(0, 4).map((artist) => (
+        {/* For You — Daily Mix & On Repeat */}
+        <section className="mt-5">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h2 className="font-display text-[17px] font-bold leading-tight text-white">
+              For You
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('discover')}
+              className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#FF8A38] hover:text-[#FFB076]"
+            >
+              <span>See All</span>
+              <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {/* Daily Mix */}
+            <button
+              type="button"
+              onClick={() => onNavigate('discover')}
+              className="relative h-[82px] overflow-hidden rounded-[16px] border border-white/[0.12] bg-[#121216] p-3 text-left transition-transform active:scale-95"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 95% 85% at 78% 12%, rgba(255, 118, 28, 0.72) 0%, rgba(220, 68, 12, 0.34) 44%, rgba(18, 18, 22, 0.92) 82%)',
+                }}
+              />
+              <div className="relative z-10 flex h-full flex-col justify-between">
+                <AudioWaveform
+                  className="h-[16px] w-[16px] text-white/95"
+                  strokeWidth={2}
+                />
+                <div className="flex items-end justify-between gap-1">
+                  <div className="min-w-0">
+                    <p className="font-display truncate text-[14px] font-bold leading-tight text-white">
+                      Daily Mix
+                    </p>
+                    <p className="truncate text-[10.5px] text-[#D4D4DC]">
+                      Your personal mix
+                    </p>
+                  </div>
+                  <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border border-white/65 bg-black/35 text-white">
+                    <Play className="h-2.5 w-2.5 translate-x-[0.5px] fill-current" />
+                  </span>
+                </div>
+              </div>
+            </button>
+
+            {/* On Repeat */}
+            <button
+              type="button"
+              onClick={() => onNavigate('discover')}
+              className="relative h-[82px] overflow-hidden rounded-[16px] border border-white/[0.12] bg-[#121216] p-3 text-left transition-transform active:scale-95"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 95% 85% at 78% 12%, rgba(40, 178, 255, 0.65) 0%, rgba(16, 108, 196, 0.32) 44%, rgba(18, 18, 22, 0.92) 82%)',
+                }}
+              />
+              <div className="relative z-10 flex h-full flex-col justify-between">
+                <Repeat
+                  className="h-[16px] w-[16px] text-white/95"
+                  strokeWidth={2}
+                />
+                <div className="flex items-end justify-between gap-1">
+                  <div className="min-w-0">
+                    <p className="font-display truncate text-[14px] font-bold leading-tight text-white">
+                      On Repeat
+                    </p>
+                    <p className="truncate text-[10.5px] text-[#D4D4DC]">
+                      Songs you can&apos;t stop
+                    </p>
+                  </div>
+                  <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border border-white/65 bg-black/35 text-white">
+                    <Play className="h-2.5 w-2.5 translate-x-[0.5px] fill-current" />
+                  </span>
+                </div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        {/* Trending Artists */}
+        <section className="mt-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-[17px] font-bold leading-tight text-white">
+              Trending Artists
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                if (allArtists[0]) openArtist(allArtists[0].id);
+              }}
+              className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#FF8A38] hover:text-[#FFB076]"
+            >
+              <span>See All</span>
+              <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+            </button>
+          </div>
+
+          <div className="no-scrollbar -mx-4 flex gap-3.5 overflow-x-auto px-4">
+            {allArtists.map((artist) => (
               <button
                 key={artist.id}
                 type="button"
                 onClick={() => openArtist(artist.id)}
-                className="flex flex-col items-center gap-2 outline-none transition-transform active:scale-95"
+                className="flex w-[78px] shrink-0 flex-col items-center gap-1.5 text-center transition-transform active:scale-95"
               >
-                <ArtistAvatar
-                  src={artist.avatarUrl}
-                  alt={artist.fullName}
-                  size={64}
-                  ring
-                />
-                <span className="max-w-full truncate text-[12px] font-medium text-[#F0F0F4]">
-                  {artist.displayName}
+                <span className="flex h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-full border-[2px] border-[#FF7A1A] bg-[#16161B] p-[2px] shadow-[0_0_14px_rgba(255,122,26,0.22)]">
+                  <img
+                    src={artist.avatarUrl}
+                    alt={artist.fullName}
+                    className="h-full w-full rounded-full object-cover object-top"
+                  />
+                </span>
+                <span className="flex max-w-full items-center justify-center gap-1">
+                  <span className="truncate text-[11.5px] font-medium text-[#F4F4F6]">
+                    {artist.displayName}
+                  </span>
+                  {artist.verified && (
+                    <VerifiedBadge
+                      variant="orange"
+                      className="h-[12px] w-[12px]"
+                    />
+                  )}
                 </span>
               </button>
             ))}
+          </div>
+        </section>
+
+        {/* Trending Now */}
+        <section ref={trendingSectionRef} className="mt-5">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h2 className="font-display shrink-0 text-[17px] font-bold leading-tight text-white">
+              Trending Now
+            </h2>
+
+            <div className="flex items-center gap-1 rounded-full border border-white/[0.1] bg-[#141418] p-0.5">
+              <button
+                type="button"
+                onClick={() => setTrendingTab('songs')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  trendingTab === 'songs'
+                    ? 'bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] text-white shadow-[0_0_10px_rgba(255,107,26,0.35)]'
+                    : 'text-[#C8C8D0] hover:text-white'
+                }`}
+              >
+                <Play className="h-2.5 w-2.5 fill-current" />
+                <span>Songs</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrendingTab('videos')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
+                  trendingTab === 'videos'
+                    ? 'bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] text-white shadow-[0_0_10px_rgba(255,107,26,0.35)]'
+                    : 'text-[#C8C8D0] hover:text-white'
+                }`}
+              >
+                <Video className="h-3 w-3" strokeWidth={2} />
+                <span>Videos</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTrendingTab('playlists')}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
+                  trendingTab === 'playlists'
+                    ? 'bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] text-white shadow-[0_0_10px_rgba(255,107,26,0.35)]'
+                    : 'text-[#C8C8D0] hover:text-white'
+                }`}
+              >
+                <ListMusic className="h-3 w-3" strokeWidth={2} />
+                <span>Playlists</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-white/[0.07] overflow-hidden rounded-[16px] border border-white/[0.08] bg-[#111115]/95">
+            {trendingRows.map((row, idx) => {
+              const isLiked = row.postId
+                ? hasInteraction('post', row.postId, 'like')
+                : false;
+              return (
+                <div
+                  key={row.id}
+                  onClick={() => {
+                    if (row.postId) openPost(row.postId);
+                    else onNavigate('discover');
+                  }}
+                  className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
+                >
+                  <span className="w-4 text-center text-[13px] font-semibold tabular-nums text-[#C8C8D0]">
+                    {idx + 1}
+                  </span>
+                  <MediaThumb
+                    src={row.mediaUrl}
+                    alt={row.title}
+                    className="h-[40px] w-[40px] shrink-0 rounded-[8px] object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
+                      {row.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11.5px] text-[#9A9AA4]">
+                      {row.subtitle}
+                    </p>
+                  </div>
+                  <div
+                    className="flex shrink-0 items-center gap-2.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {row.postId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void toggleInteraction('post', row.postId!, 'like')
+                        }
+                        aria-label={isLiked ? 'Unlike' : 'Like'}
+                        className="p-1 text-white/80 transition-transform active:scale-90"
+                      >
+                        <Heart
+                          className={`h-[17px] w-[17px] ${
+                            isLiked
+                              ? 'fill-[#FF7A1A] text-[#FF7A1A]'
+                              : 'text-white/80'
+                          }`}
+                          strokeWidth={1.85}
+                        />
+                      </button>
+                    )}
+                    {row.postId && (
+                      <button
+                        type="button"
+                        onClick={() => openReportContentModal(row.postId!)}
+                        aria-label="More options"
+                        className="p-1 text-white/75 hover:text-white active:scale-90"
+                      >
+                        <MoreHorizontal className="h-[17px] w-[17px]" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>
