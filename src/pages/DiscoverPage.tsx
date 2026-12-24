@@ -325,9 +325,9 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       {/* Top Overlay Navigation Bar + Discovery Category Pills */}
       <header className="safe-pt pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col">
         <div className="flex items-center justify-between px-4 pb-2">
-          <div className="pointer-events-auto flex items-center gap-2.5">
-            <PlazzaLogo className="h-[26px] w-[26px]" />
-            <div className="flex items-center gap-4 pl-1">
+          <div className="pointer-events-auto flex items-center gap-3">
+            <PlazzaLogo className="h-[28px] w-[28px]" />
+            <div className="flex items-center gap-5 pl-1">
               <button
                 type="button"
                 onClick={() => {
@@ -337,7 +337,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                   scrollToIndex(0, 'auto');
                   void refreshCatalog();
                 }}
-                className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
+                className={`relative pb-1.5 pt-0.5 text-[15px] tracking-[-0.01em] transition-colors duration-200 ${
                   feedMode === 'discover'
                     ? 'font-bold text-white'
                     : 'font-medium text-[#D4D4DC]/85 hover:text-white'
@@ -361,7 +361,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
                   setIsPlaying(true);
                   scrollToIndex(0, 'auto');
                 }}
-                className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
+                className={`relative pb-1.5 pt-0.5 text-[15px] tracking-[-0.01em] transition-colors duration-200 ${
                   feedMode === 'following'
                     ? 'font-bold text-white'
                     : 'font-medium text-[#E5E5EA]/90 hover:text-white'
@@ -380,7 +380,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('live')}
-                className="inline-flex items-center gap-1.5 pb-1.5 pt-0.5 text-[14.5px] font-medium tracking-[-0.01em] text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
+                className="inline-flex items-center gap-1.5 pb-1.5 pt-0.5 text-[15px] font-medium tracking-[-0.01em] text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
               >
                 <Radio className="h-[15px] w-[15px]" strokeWidth={2} />
                 <span>Live</span>
@@ -388,14 +388,14 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
             </div>
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-3.5">
+          <div className="pointer-events-auto flex items-center gap-4">
             <button
               type="button"
               onClick={openNotifications}
               aria-label="Notifications"
               className="relative text-white/95 transition-opacity hover:opacity-80 active:scale-95"
             >
-              <Bell className="h-[21px] w-[21px]" strokeWidth={1.9} />
+              <Bell className="h-[22px] w-[22px]" strokeWidth={1.9} />
               {unreadNotificationsCount > 0 && (
                 <span className="absolute -right-[1px] -top-[1px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
               )}
@@ -406,13 +406,13 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               aria-label="Search music"
               className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
             >
-              <Search className="h-[21px] w-[21px]" strokeWidth={1.9} />
+              <Search className="h-[22px] w-[22px]" strokeWidth={1.9} />
             </button>
           </div>
         </div>
 
         {/* Discovery Category Pills */}
-        <div className="no-scrollbar pointer-events-auto flex items-center gap-2 overflow-x-auto px-4 pb-2 pt-1">
+        <div className="no-scrollbar pointer-events-auto flex items-center gap-2 overflow-x-auto px-4 pb-2 pt-2">
           <button
             type="button"
             onClick={() => {
@@ -422,7 +422,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               setIsPlaying(true);
               scrollToIndex(0, 'auto');
             }}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[12.5px] leading-none transition-all duration-200 active:scale-95 ${
+            className={`shrink-0 rounded-full border px-3.5 py-[7px] text-[12px] leading-none transition-all duration-200 active:scale-95 ${
               feedMode === 'discover' && discoverCategory === 'for-you'
                 ? 'border-[#FF7A1A] bg-[#FF7A1A]/35 font-semibold text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
                 : 'border-white/[0.16] bg-[#141418]/70 font-medium text-[#F0F0F4] backdrop-blur-md hover:border-white/30'
@@ -439,7 +439,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               setIsPlaying(true);
               scrollToIndex(0, 'auto');
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] leading-none transition-all duration-200 active:scale-95 ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-[7px] text-[12px] leading-none transition-all duration-200 active:scale-95 ${
               feedMode === 'discover' && discoverCategory === 'trending'
                 ? 'border-[#FF7A1A] bg-[#FF7A1A]/35 font-semibold text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
                 : 'border-white/[0.16] bg-[#141418]/70 font-medium text-[#F0F0F4] backdrop-blur-md hover:border-white/30'
@@ -457,7 +457,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
               setIsPlaying(true);
               scrollToIndex(0, 'auto');
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] leading-none transition-all duration-200 active:scale-95 ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-[7px] text-[12px] leading-none transition-all duration-200 active:scale-95 ${
               feedMode === 'discover' && discoverCategory === 'new-releases'
                 ? 'border-[#FF7A1A] bg-[#FF7A1A]/35 font-semibold text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
                 : 'border-white/[0.16] bg-[#141418]/70 font-medium text-[#F0F0F4] backdrop-blur-md hover:border-white/30'
@@ -469,7 +469,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('live')}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.16] bg-[#141418]/70 px-3.5 py-1.5 text-[12.5px] font-medium leading-none text-[#F0F0F4] backdrop-blur-md transition-all duration-200 hover:border-white/30 active:scale-95"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.16] bg-[#141418]/70 px-3 py-[7px] text-[12px] font-medium leading-none text-[#F0F0F4] backdrop-blur-md transition-all duration-200 hover:border-white/30 active:scale-95"
           >
             <Radio className="h-3.5 w-3.5" strokeWidth={2} />
             <span>Live</span>

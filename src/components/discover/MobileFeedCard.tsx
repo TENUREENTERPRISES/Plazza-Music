@@ -176,7 +176,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
 
       {/* Right Floating Action Rail */}
       <div
-        className="absolute bottom-[154px] right-3 z-20 flex flex-col items-center gap-4"
+        className="absolute bottom-[212px] right-3.5 z-20 flex flex-col items-center gap-[18px]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -261,14 +261,14 @@ export const MobileFeedCard = memo(function MobileFeedCard({
 
       {/* Bottom Left Artist Overlay + Tags + Audio Bar */}
       <div
-        className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2.5 px-3.5 pb-3"
+        className="absolute inset-x-0 bottom-0 z-10 flex flex-col px-3.5 pb-2.5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 pr-14">
           <ArtistAvatar
             src={item.avatarUrl}
             alt={item.artistName}
-            size={44}
+            size={42}
             ring
             onClick={handleOpenCreator}
           />
@@ -278,14 +278,14 @@ export const MobileFeedCard = memo(function MobileFeedCard({
               onClick={handleOpenCreator}
               className="flex items-center gap-1.5 text-left"
             >
-              <span className="font-display truncate text-[16px] font-bold leading-tight tracking-[-0.01em] text-white">
+              <span className="font-display truncate text-[15.5px] font-bold leading-tight tracking-[-0.01em] text-white">
                 {item.artistName}
               </span>
               {item.verified && (
                 <VerifiedBadge variant="orange" className="h-[15px] w-[15px]" />
               )}
             </button>
-            <p className="mt-0.5 truncate text-[12.5px] leading-tight text-[#C8C8D0]">
+            <p className="mt-0.5 truncate text-[12px] leading-tight text-[#C8C8D0]">
               {item.handle}
             </p>
           </div>
@@ -293,7 +293,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             <button
               type="button"
               onClick={() => onToggleFollow(item.artistId)}
-              className={`ml-1.5 rounded-full px-4 py-1 text-[13px] font-semibold transition-all active:scale-95 ${
+              className={`ml-3 rounded-full px-5 py-[6px] text-[13px] font-semibold transition-all active:scale-95 ${
                 isFollowed
                   ? 'border border-white/25 bg-white/15 text-white'
                   : 'border border-[#FF7A1A]/90 bg-black/55 text-white hover:bg-[#FF7A1A]/20'
@@ -304,24 +304,24 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           )}
         </div>
 
-        <div className="space-y-0.5 pr-14 leading-[1.3] text-[#F4F4F6]">
-          <p className="font-display text-[22px] font-bold leading-[1.15] tracking-[-0.02em] text-white">
+        <div className="mt-2.5 space-y-1 pr-14 text-[#F4F4F6]">
+          <p className="font-display text-[24px] font-bold leading-[1.12] tracking-[-0.02em] text-white">
             {item.captionLine1}
           </p>
-          <p className="text-[13.5px] font-normal text-[#D4D4DC]">
+          <p className="text-[13.5px] font-normal leading-[1.3] text-[#D4D4DC]">
             {item.captionLine2}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 pr-12">
+        <div className="mt-3 flex flex-wrap items-center gap-2 pr-12">
           {item.tags.map((tag) => {
             if (tag.variant === 'featured') {
               return (
                 <span
                   key={tag.label}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#FF7A1A]/75 bg-[#241309]/85 px-2.5 py-[3px] text-[11px] font-medium text-[#FFC091]"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#FF7A1A]/80 bg-[#241309]/85 px-3 py-[5px] text-[11.5px] font-medium text-[#FFC091]"
                 >
-                  <Sparkles className="h-2.5 w-2.5 fill-[#FF7A1A] text-[#FF7A1A]" />
+                  <Sparkles className="h-3 w-3 fill-[#FF7A1A] text-[#FF7A1A]" />
                   {tag.label}
                 </span>
               );
@@ -330,7 +330,7 @@ export const MobileFeedCard = memo(function MobileFeedCard({
               return (
                 <span
                   key={tag.label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-2.5 py-[3px] text-[11px] font-medium text-[#F0F0F4]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-black/60 px-3 py-[5px] text-[11.5px] font-medium text-[#F0F0F4]"
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-white" />
                   {tag.label}
@@ -340,16 +340,16 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             return (
               <span
                 key={tag.label}
-                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/65 px-2.5 py-[3px] text-[11px] font-medium text-[#F0F0F4]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-black/60 px-3 py-[5px] text-[11.5px] font-medium text-[#F0F0F4]"
               >
-                <Music2 className="h-2.5 w-2.5" strokeWidth={2.2} />
+                <Music2 className="h-3 w-3" strokeWidth={2.2} />
                 {tag.label}
               </span>
             );
           })}
         </div>
 
-        <div className="flex justify-center pt-0.5">
+        <div className="my-2 flex justify-center">
           <button
             type="button"
             onClick={onNextSlide}

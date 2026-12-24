@@ -36,7 +36,7 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
   const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
 
   return (
-    <div className="plazza-liquid-glass w-full rounded-[20px] px-3 pb-2.5 pt-2.5">
+    <div className="plazza-liquid-glass w-full rounded-[22px] px-3.5 pb-3 pt-3">
       <div className="flex items-center justify-between gap-2.5">
         {/* Artwork + Orange Waveform + Track/Artist */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -44,10 +44,10 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
             <img
               src={artworkUrl}
               alt={title}
-              className="h-[40px] w-[40px] shrink-0 rounded-xl border border-white/10 object-cover"
+              className="h-[44px] w-[44px] shrink-0 rounded-xl border border-white/10 object-cover"
             />
           ) : (
-            <div className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#1B1B22]">
+            <div className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#1B1B22]">
               <Music2 className="h-4 w-4 text-[#FF8A38]" strokeWidth={2} />
             </div>
           )}
@@ -104,7 +104,7 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Pause track' : 'Play track'}
-            className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-[#FF8533]/50 bg-gradient-to-br from-[#FF6A0A] to-[#F25A00] text-white shadow-[0_0_16px_rgba(255,96,6,0.45)] transition-transform active:scale-90"
+            className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full border border-[#FF8533]/50 bg-gradient-to-br from-[#FF6A0A] to-[#F25A00] text-white shadow-[0_0_16px_rgba(255,96,6,0.45)] transition-transform active:scale-90"
           >
             {isPlaying ? (
               <Pause className="h-[16px] w-[16px] fill-current" strokeWidth={2} />
@@ -126,7 +126,7 @@ export const AudioPlayerBar = memo(function AudioPlayerBar({
       </div>
 
       {/* Rounded Orange Playback Progress Bar */}
-      <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-[#353432]/85">
+      <div className="mt-2.5 h-[3.5px] w-full overflow-hidden rounded-full bg-[#353432]/85">
         <div
           className="h-full rounded-full bg-gradient-to-r from-[#F65F00] to-[#FF7A1A] transition-[width] duration-150"
           style={{ width: `${pct}%` }}
