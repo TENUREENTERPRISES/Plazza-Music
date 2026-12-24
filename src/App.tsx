@@ -30,6 +30,7 @@ import { StudioPage } from './pages/StudioPage';
 import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { HallOfFamePage } from './pages/HallOfFamePage';
 import { getProfileSetupStatus } from './lib/profileSetup';
 
 function useIsDesktop() {
@@ -179,6 +180,8 @@ export function App() {
       setDesktopNav('profile');
     } else if (tab === 'settings') {
       setDesktopNav('settings');
+    } else if (tab === 'hall-of-fame') {
+      setDesktopNav('explore');
     }
   };
 
@@ -214,9 +217,15 @@ export function App() {
                     variant="mobile"
                   />
                 )}
+                {activeTab === 'hall-of-fame' && (
+                  <HallOfFamePage
+                    onNavigate={handleMobileNavigate}
+                    onOpenArtist={handleOpenArtistProfile}
+                  />
+                )}
               </div>
             </main>
-            {!isViewingOtherProfile && (
+            {!isViewingOtherProfile && activeTab !== 'hall-of-fame' && (
               <BottomNav
                 activeTab={activeTab}
                 onSelectTab={(tab) => {
@@ -363,6 +372,11 @@ export function App() {
               />
             ) : desktopNav === 'community-playlists' ? (
               <DesktopCommunityPlaylistsView onNavigate={handleMobileNavigate} />
+            ) : activeTab === 'hall-of-fame' ? (
+              <HallOfFamePage
+                onNavigate={handleMobileNavigate}
+                onOpenArtist={handleOpenArtistProfile}
+              />
             ) : activeTab === 'explore' ? (
               <DesktopExploreView
                 searchQuery={desktopSearch}

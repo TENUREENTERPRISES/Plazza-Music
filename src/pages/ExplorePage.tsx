@@ -5,7 +5,6 @@ import {
   Bell,
   Calendar,
   ChevronRight,
-  Eye,
   Flame,
   Heart,
   ListMusic,
@@ -36,7 +35,6 @@ interface ExplorePageProps {
 type SearchFilterTab = 'all' | 'videos' | 'artists' | 'songs';
 type ExploreCategoryTab = 'for-you' | 'releases' | 'artists' | 'playlists';
 type TrendingFilterTab = 'songs' | 'videos' | 'playlists';
-type LeaderboardMetric = 'followers' | 'likes' | 'views';
 
 const CATEGORY_TILES: {
   id: ExploreCategoryTab;
@@ -110,9 +108,6 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
   const [activeCategory, setActiveCategory] = useState<ExploreCategoryTab>('for-you');
   const [heroIndex, setHeroIndex] = useState(0);
   const [trendingTab, setTrendingTab] = useState<TrendingFilterTab>('songs');
-  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
-  const [leaderboardMetric, setLeaderboardMetric] =
-    useState<LeaderboardMetric>('followers');
   const trendingSectionRef = useRef<HTMLElement | null>(null);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -257,16 +252,10 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
       };
     });
 
-    return enriched.sort((a, b) => {
-      if (leaderboardMetric === 'likes') {
-        return b.totalLikes - a.totalLikes || b.followersNum - a.followersNum;
-      }
-      if (leaderboardMetric === 'views') {
-        return b.totalViews - a.totalViews || b.totalLikes - a.totalLikes;
-      }
-      return b.followersNum - a.followersNum || b.totalLikes - a.totalLikes;
-    });
-  }, [allArtists, publishedPosts, leaderboardMetric]);
+    return enriched.sort(
+      (a, b) => b.followersNum - a.followersNum || b.totalLikes - a.totalLikes,
+    );
+  }, [allArtists, publishedPosts]);
 
   const openArtist = (id: string) => {
     setViewingArtistId(id);
@@ -578,7 +567,7 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
             <div className="flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => setLeaderboardOpen(true)}
+                onClick={() => onNavigate('hall-of-fame')}
                 className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] px-4 py-1.5 text-[12px] font-semibold text-white shadow-[0_0_16px_rgba(255,107,26,0.4)] transition-transform active:scale-95"
               >
                 <span>{activeSlide.cta}</span>
@@ -717,11 +706,11 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setLeaderboardOpen(true)}
+                onClick={() => onNavigate('hall-of-fame')}
                 className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#FF8A38]"
               >
                 <Trophy className="h-3.5 w-3.5" />
-                Rankings
+                Hall of Fame
               </button>
             </div>
 
@@ -1258,142 +1247,6 @@ export function ExplorePage({ onNavigate }: ExplorePageProps) {
         </>
         )}
       </div>
-
-      {/* PLAZZA Rankings Leaderboard Modal */}
-      {leaderboardOpen && (
-        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="flex max-h-[86dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[26px] border border-white/[0.14] bg-[#111115] shadow-[0_24px_80px_rgba(0,0,0,0.95)] sm:rounded-[26px]">
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FF822E] to-[#F25C05] text-white shadow-[0_0_16px_rgba(255,107,26,0.45)]">
-                  <Trophy className="h-4.5 w-4.5" />
-                </span>
-                <div>
-                  <h2 className="font-display text-[18px] font-bold leading-tight text-white">
-                    PLAZZA Rankings
-                  </h2>
-                  <p className="text-[11.5px] text-[#9A9AA4]">
-                    Live creator leaderboard across PLAZZA Music
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLeaderboardOpen(false)}
-                aria-label="Close rankings"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.1] bg-[#1A1A20] text-[#B4B4BE] hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Metric Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 border-b border-white/[0.08] px-4 py-3">
-              {(
-                [
-                  { id: 'followers', label: 'Followers', icon: User },
-                  { id: 'likes', label: 'Likes', icon: Heart },
-                  { id: 'views', label: 'Views', icon: Eye },
-                ] as const
-              ).map(({ id, label, icon: Icon }) => {
-                const active = leaderboardMetric === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setLeaderboardMetric(id)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[12px] font-semibold transition-all ${
-                      active
-                        ? 'bg-gradient-to-r from-[#FF7A1A] to-[#F25C05] text-white shadow-[0_0_12px_rgba(255,107,26,0.35)]'
-                        : 'border border-white/[0.1] bg-[#18181D] text-[#C8C8D0] hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Ranked Accounts List */}
-            <div className="no-scrollbar flex-1 divide-y divide-white/[0.07] overflow-y-auto px-4 pb-6">
-              {rankedAccounts.map((account, idx) => {
-                const rank = idx + 1;
-                const badgeColor =
-                  rank === 1
-                    ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
-                    : rank === 2
-                      ? 'bg-slate-300/20 text-slate-200 border-slate-300/40'
-                      : rank === 3
-                        ? 'bg-orange-500/20 text-orange-300 border-orange-500/45'
-                        : 'bg-white/[0.05] text-[#9A9AA4] border-white/[0.08]';
-                const primaryStat =
-                  leaderboardMetric === 'likes'
-                    ? `${account.totalLikes} likes`
-                    : leaderboardMetric === 'views'
-                      ? `${account.totalViews} views`
-                      : `${account.followersNum} followers`;
-                const isOwn = Boolean(user && account.id === user.id);
-                const isFollowed = hasInteraction('artist', account.id, 'follow');
-
-                return (
-                  <div
-                    key={account.id}
-                    onClick={() => {
-                      setLeaderboardOpen(false);
-                      openArtist(account.id);
-                    }}
-                    className="flex cursor-pointer items-center gap-3 py-3 transition-colors hover:bg-white/[0.02]"
-                  >
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-bold tabular-nums ${badgeColor}`}
-                    >
-                      {rank}
-                    </span>
-                    <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#FF7A1A]/75 p-[1.5px]">
-                      <img
-                        src={account.avatarUrl}
-                        alt={account.fullName}
-                        className="h-full w-full rounded-full object-cover object-top"
-                      />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1">
-                        <p className="truncate text-[13.5px] font-semibold text-white">
-                          {account.fullName}
-                        </p>
-                        {account.verified && (
-                          <VerifiedBadge variant="orange" className="h-3.5 w-3.5" />
-                        )}
-                      </div>
-                      <p className="truncate text-[11.5px] text-[#9A9AA4]">
-                        {primaryStat} · {account.postCount}{' '}
-                        {account.postCount === 1 ? 'video' : 'videos'}
-                      </p>
-                    </div>
-                    {!isOwn && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void toggleInteraction('artist', account.id, 'follow');
-                        }}
-                        className={`shrink-0 rounded-full px-3 py-1 text-[11.5px] font-semibold active:scale-95 ${
-                          isFollowed
-                            ? 'border border-white/20 bg-white/10 text-white'
-                            : 'border border-[#FF7A1A]/85 bg-[#FF7A1A]/20 text-[#FFB076]'
-                        }`}
-                      >
-                        {isFollowed ? 'Following' : 'Follow'}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
