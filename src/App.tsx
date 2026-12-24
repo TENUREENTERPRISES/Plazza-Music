@@ -169,7 +169,6 @@ export function App() {
     else if (tab === 'studio') setDesktopNav('studio');
     else if (tab === 'live') setDesktopNav('live');
     else if (tab === 'profile') {
-      setViewingArtistId(null);
       setProfileInitialTab('content');
       setDesktopNav('profile');
     } else if (tab === 'settings') {
@@ -213,7 +212,10 @@ export function App() {
             </main>
             <BottomNav
               activeTab={activeTab}
-              onSelectTab={handleMobileNavigate}
+              onSelectTab={(tab) => {
+                if (tab === 'profile') setViewingArtistId(null);
+                handleMobileNavigate(tab);
+              }}
               profileBadge={needsProfileSetup}
               lightBackdrop={activeTab === 'profile' && profileLightMode}
             />

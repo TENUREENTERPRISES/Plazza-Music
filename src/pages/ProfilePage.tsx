@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   BarChart2,
   Camera,
   CheckCircle2,
@@ -51,6 +52,7 @@ export function ProfilePage({
     releases: dbReleases,
     playlists: dbPlaylists,
     viewingArtistId,
+    setViewingArtistId,
     setSelectedPostId,
     openEditProfile,
     setAuthModalOpen,
@@ -272,6 +274,23 @@ export function ProfilePage({
       {/* Top Brand Header Bar */}
       <header className="safe-pt relative z-20 flex shrink-0 items-center justify-between px-4 pb-2">
         <div className="flex items-center gap-2">
+          {isViewingOther && (
+            <button
+              type="button"
+              onClick={() => {
+                setViewingArtistId(null);
+                onNavigate('discover');
+              }}
+              aria-label="Back"
+              className={`mr-1 flex h-8 w-8 items-center justify-center rounded-full border transition-colors active:scale-95 ${
+                isLight
+                  ? 'border-black/15 bg-white/80 text-[#111115]'
+                  : 'border-white/15 bg-black/45 text-white'
+              }`}
+            >
+              <ArrowLeft className="h-[17px] w-[17px]" strokeWidth={2} />
+            </button>
+          )}
           <PlazzaLogo className="h-[22px] w-[22px]" />
           <span
             className={`font-display text-[15px] font-bold tracking-[0.04em] ${
@@ -286,22 +305,24 @@ export function ProfilePage({
         </div>
 
         <div className="flex items-center gap-3.5">
-          <button
-            type="button"
-            onClick={toggleProfileTheme}
-            aria-label={isLight ? 'Switch Profile to Dark Mode' : 'Switch Profile to Light Mode'}
-            className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors active:scale-95 ${
-              isLight
-                ? 'border-black/15 bg-white/80 text-[#111115]'
-                : 'border-white/15 bg-black/45 text-white/95'
-            }`}
-          >
-            {isLight ? (
-              <Moon className="h-[16px] w-[16px]" strokeWidth={2} />
-            ) : (
-              <Sun className="h-[16px] w-[16px]" strokeWidth={2} />
-            )}
-          </button>
+          {!isViewingOther && (
+            <button
+              type="button"
+              onClick={toggleProfileTheme}
+              aria-label={isLight ? 'Switch Profile to Dark Mode' : 'Switch Profile to Light Mode'}
+              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors active:scale-95 ${
+                isLight
+                  ? 'border-black/15 bg-white/80 text-[#111115]'
+                  : 'border-white/15 bg-black/45 text-white/95'
+              }`}
+            >
+              {isLight ? (
+                <Moon className="h-[16px] w-[16px]" strokeWidth={2} />
+              ) : (
+                <Sun className="h-[16px] w-[16px]" strokeWidth={2} />
+              )}
+            </button>
+          )}
           <button
             type="button"
             aria-label="Share profile"
@@ -311,16 +332,18 @@ export function ProfilePage({
           >
             <Share className="h-[20px] w-[20px]" strokeWidth={1.85} />
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            aria-label="Settings"
-            className={`transition-opacity hover:opacity-80 active:scale-95 ${
-              isLight ? 'text-[#111115]' : 'text-white/95'
-            }`}
-          >
-            <Settings className="h-[20px] w-[20px]" strokeWidth={1.85} />
-          </button>
+          {!isViewingOther && (
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              aria-label="Settings"
+              className={`transition-opacity hover:opacity-80 active:scale-95 ${
+                isLight ? 'text-[#111115]' : 'text-white/95'
+              }`}
+            >
+              <Settings className="h-[20px] w-[20px]" strokeWidth={1.85} />
+            </button>
+          )}
         </div>
       </header>
 
@@ -520,18 +543,20 @@ export function ProfilePage({
               Sign In
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onNavigate('studio')}
-            aria-label="Open Studio analytics"
-            className={`flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border transition-colors active:scale-95 ${
-              isLight
-                ? 'border-black/12 bg-white text-[#111115] shadow-sm hover:border-black/25'
-                : 'border-white/[0.14] bg-[#161619] text-white hover:border-white/25'
-            }`}
-          >
-            <BarChart2 className="h-[19px] w-[19px]" strokeWidth={2} />
-          </button>
+          {!isViewingOther && (
+            <button
+              type="button"
+              onClick={() => onNavigate('studio')}
+              aria-label="Open Studio analytics"
+              className={`flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border transition-colors active:scale-95 ${
+                isLight
+                  ? 'border-black/12 bg-white text-[#111115] shadow-sm hover:border-black/25'
+                  : 'border-white/[0.14] bg-[#161619] text-white hover:border-white/25'
+              }`}
+            >
+              <BarChart2 className="h-[19px] w-[19px]" strokeWidth={2} />
+            </button>
+          )}
         </div>
 
         {/* 4 Underline Category Tabs */}
@@ -596,7 +621,9 @@ export function ProfilePage({
                   No content yet
                 </p>
                 <p className={`mt-1 text-[12.5px] ${isLight ? 'text-[#63636E]' : 'text-[#8E8E98]'}`}>
-                  Your videos and music will appear here.
+                  {isViewingOther
+                    ? `${profileView.name} hasn't posted any videos yet.`
+                    : 'Your videos and music will appear here.'}
                 </p>
                 {!isViewingOther && (
                   <button

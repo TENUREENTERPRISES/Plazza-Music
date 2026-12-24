@@ -304,14 +304,16 @@ export function DesktopProfileView({
                     Sign In
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onNavigate('studio')}
-                  aria-label="Open Studio analytics"
-                  className="flex h-[36px] w-[36px] items-center justify-center rounded-full border border-white/[0.14] bg-[#1A1A20] text-white transition-colors hover:border-[#FF7A1A]/55"
-                >
-                  <BarChart2 className="h-4 w-4" />
-                </button>
+                {!isViewingOther && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('studio')}
+                    aria-label="Open Studio analytics"
+                    className="flex h-[36px] w-[36px] items-center justify-center rounded-full border border-white/[0.14] bg-[#1A1A20] text-white transition-colors hover:border-[#FF7A1A]/55"
+                  >
+                    <BarChart2 className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label="Share profile"
@@ -319,14 +321,16 @@ export function DesktopProfileView({
                 >
                   <Share className="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('settings')}
-                  aria-label="Settings"
-                  className="flex h-[36px] w-[36px] items-center justify-center rounded-full border border-white/[0.14] bg-[#1A1A20] text-white transition-colors hover:border-white/30"
-                >
-                  <Settings className="h-4 w-4" />
-                </button>
+                {!isViewingOther && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('settings')}
+                    aria-label="Settings"
+                    className="flex h-[36px] w-[36px] items-center justify-center rounded-full border border-white/[0.14] bg-[#1A1A20] text-white transition-colors hover:border-white/30"
+                  >
+                    <Settings className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
