@@ -66,7 +66,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               {/* Active orange bottom indicator bar */}
               <span
                 aria-hidden="true"
-                className={`absolute bottom-[3px] h-[2.5px] w-7 rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.75)] transition-all duration-200 ease-out ${
+                className={`absolute bottom-0 h-[2.5px] w-9 rounded-full bg-[#FF7A1A] shadow-[0_0_6px_rgba(255,122,26,0.6)] transition-all duration-200 ease-out ${
                   isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
                 }`}
               />
