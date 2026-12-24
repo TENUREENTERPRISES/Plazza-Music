@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from 'react';
 import {
+  ChevronUp,
   Heart,
   ListPlus,
   MessageCircleMore,
@@ -292,10 +293,10 @@ export const MobileFeedCard = memo(function MobileFeedCard({
             <button
               type="button"
               onClick={() => onToggleFollow(item.artistId)}
-              className={`ml-1.5 rounded-full px-4 py-1 text-[12.5px] font-semibold transition-all active:scale-95 ${
+              className={`ml-1.5 rounded-full px-4 py-1 text-[13px] font-semibold transition-all active:scale-95 ${
                 isFollowed
                   ? 'border border-white/25 bg-white/15 text-white'
-                  : 'border border-[#FF7A1A]/85 bg-[#FF7A1A]/15 text-white shadow-[0_0_12px_rgba(255,122,26,0.22)] hover:bg-[#FF7A1A]/25'
+                  : 'border border-[#FF7A1A]/90 bg-black/55 text-white hover:bg-[#FF7A1A]/20'
               }`}
             >
               {isFollowed ? 'Following' : 'Follow'}
@@ -303,11 +304,13 @@ export const MobileFeedCard = memo(function MobileFeedCard({
           )}
         </div>
 
-        <div className="space-y-0.5 pr-14 leading-[1.35] text-[#F4F4F6]">
-          <p className="font-display text-[15px] font-bold tracking-[-0.01em] text-white">
+        <div className="space-y-0.5 pr-14 leading-[1.3] text-[#F4F4F6]">
+          <p className="font-display text-[22px] font-bold leading-[1.15] tracking-[-0.02em] text-white">
             {item.captionLine1}
           </p>
-          <p className="text-[13px] text-[#D4D4DC]">{item.captionLine2}</p>
+          <p className="text-[13.5px] font-normal text-[#D4D4DC]">
+            {item.captionLine2}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 pr-12">
@@ -344,6 +347,17 @@ export const MobileFeedCard = memo(function MobileFeedCard({
               </span>
             );
           })}
+        </div>
+
+        <div className="flex justify-center pt-0.5">
+          <button
+            type="button"
+            onClick={onNextSlide}
+            aria-label="Next video"
+            className="p-0.5 text-white/75 transition-opacity hover:text-white active:scale-90"
+          >
+            <ChevronUp className="h-4 w-4" strokeWidth={2.2} />
+          </button>
         </div>
 
         <AudioPlayerBar

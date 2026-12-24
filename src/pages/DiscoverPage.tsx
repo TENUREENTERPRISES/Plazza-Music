@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Radio, Search } from 'lucide-react';
+import { Bell, Flame, Radio, Search, Sparkles } from 'lucide-react';
 import type { TabId } from '../types/plazza';
 import { PlazzaLogo } from '../components/ui/PlazzaLogo';
 import {
@@ -18,6 +18,7 @@ interface DiscoverPageProps {
 }
 
 type FeedMode = 'discover' | 'following';
+type DiscoverCategory = 'for-you' | 'trending' | 'new-releases';
 
 export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   const {
@@ -41,6 +42,8 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   } = usePlazzaData();
 
   const [feedMode, setFeedMode] = useState<FeedMode>('discover');
+  const [discoverCategory, setDiscoverCategory] =
+    useState<DiscoverCategory>('for-you');
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [shareToast, setShareToast] = useState(false);
@@ -97,9 +100,27 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
   }, [dbPosts, dbArtists, userId]);
 
   const displayedItems = useMemo(() => {
-    if (feedMode === 'discover') return baseItems;
-    return baseItems.filter((item) => hasInteraction('artist', item.artistId, 'follow'));
-  }, [baseItems, feedMode, hasInteraction]);
+    if (feedMode === 'following') {
+      return baseItems.filter((item) =>
+        hasInteraction('artist', item.artistId, 'follow'),
+      );
+    }
+    if (discoverCategory === 'trending') {
+      return [...baseItems].sort((a, b) => {
+        const numA = parseInt(a.likes.replace(/[^0-9]/g, ''), 10) || 0;
+        const numB = parseInt(b.likes.replace(/[^0-9]/g, ''), 10) || 0;
+        return numB - numA;
+      });
+    }
+    if (discoverCategory === 'new-releases') {
+      return [...baseItems].sort((a, b) => {
+        const aNew = a.tags.some((t) => /new release/i.test(t.label)) ? 1 : 0;
+        const bNew = b.tags.some((t) => /new release/i.test(t.label)) ? 1 : 0;
+        return bNew - aNew;
+      });
+    }
+    return baseItems;
+  }, [baseItems, feedMode, discoverCategory, hasInteraction]);
 
   displayedLengthRef.current = displayedItems.length;
   const activeItemId = displayedItems[activeIndex]?.id ?? '';
@@ -121,12 +142,14 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
     }
   }, []);
 
+  const feedResetKey = `${feedMode}-${discoverCategory}`;
+
   const { containerRef, registerSlideRef, scrollToIndex } = useFeedSnapObserver({
     itemCount: displayedItems.length,
     activeIndex,
     onActiveIndexChange: handleActiveIndexChange,
     onSlideFullyHidden: handleSlideFullyHidden,
-    resetKey: feedMode,
+    resetKey: feedResetKey,
   });
 
   // Unmute automatically on the first user gesture if the browser forced muted autoplay
@@ -299,90 +322,157 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#09090B]">
-      {/* Top Overlay Navigation Bar */}
-      <header className="safe-pt pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pb-3">
-        <div className="pointer-events-auto flex items-center gap-2.5">
-          <PlazzaLogo className="h-[26px] w-[26px]" />
-          <div className="flex items-center gap-4 pl-1">
-            <button
-              type="button"
-              onClick={() => {
-                setFeedMode('discover');
-                setActiveIndex(0);
-                setIsPlaying(true);
-                scrollToIndex(0, 'auto');
-                void refreshCatalog();
-              }}
-              className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
-                feedMode === 'discover'
-                  ? 'font-bold text-white'
-                  : 'font-medium text-[#D4D4DC]/85 hover:text-white'
-              }`}
-            >
-              <span>Discover</span>
-              <span
-                aria-hidden="true"
-                className={`absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#FF7A1A] transition-all duration-200 ${
+      {/* Top Overlay Navigation Bar + Discovery Category Pills */}
+      <header className="safe-pt pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col">
+        <div className="flex items-center justify-between px-4 pb-2">
+          <div className="pointer-events-auto flex items-center gap-2.5">
+            <PlazzaLogo className="h-[26px] w-[26px]" />
+            <div className="flex items-center gap-4 pl-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedMode('discover');
+                  setActiveIndex(0);
+                  setIsPlaying(true);
+                  scrollToIndex(0, 'auto');
+                  void refreshCatalog();
+                }}
+                className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
                   feedMode === 'discover'
-                    ? 'scale-x-100 opacity-100'
-                    : 'scale-x-0 opacity-0'
+                    ? 'font-bold text-white'
+                    : 'font-medium text-[#D4D4DC]/85 hover:text-white'
                 }`}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFeedMode('following');
-                setActiveIndex(0);
-                setIsPlaying(true);
-                scrollToIndex(0, 'auto');
-              }}
-              className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
-                feedMode === 'following'
-                  ? 'font-bold text-white'
-                  : 'font-medium text-[#E5E5EA]/90 hover:text-white'
-              }`}
-            >
-              <span>Following</span>
-              <span
-                aria-hidden="true"
-                className={`absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#FF7A1A] transition-all duration-200 ${
+              >
+                <span>Discover</span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#FF7A1A] transition-all duration-200 ${
+                    feedMode === 'discover'
+                      ? 'scale-x-100 opacity-100'
+                      : 'scale-x-0 opacity-0'
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedMode('following');
+                  setActiveIndex(0);
+                  setIsPlaying(true);
+                  scrollToIndex(0, 'auto');
+                }}
+                className={`relative pb-1.5 pt-0.5 text-[14.5px] tracking-[-0.01em] transition-colors duration-200 ${
                   feedMode === 'following'
-                    ? 'scale-x-100 opacity-100'
-                    : 'scale-x-0 opacity-0'
+                    ? 'font-bold text-white'
+                    : 'font-medium text-[#E5E5EA]/90 hover:text-white'
                 }`}
-              />
+              >
+                <span>Following</span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#FF7A1A] transition-all duration-200 ${
+                    feedMode === 'following'
+                      ? 'scale-x-100 opacity-100'
+                      : 'scale-x-0 opacity-0'
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('live')}
+                className="inline-flex items-center gap-1.5 pb-1.5 pt-0.5 text-[14.5px] font-medium tracking-[-0.01em] text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
+              >
+                <Radio className="h-[15px] w-[15px]" strokeWidth={2} />
+                <span>Live</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={openNotifications}
+              aria-label="Notifications"
+              className="relative text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+            >
+              <Bell className="h-[21px] w-[21px]" strokeWidth={1.9} />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute -right-[1px] -top-[1px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
+              )}
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('live')}
-              className="inline-flex items-center gap-1.5 pb-1.5 pt-0.5 text-[14.5px] font-medium tracking-[-0.01em] text-[#E5E5EA]/90 transition-all duration-200 ease-out hover:text-white active:scale-95"
+              onClick={() => onNavigate('explore')}
+              aria-label="Search music"
+              className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
             >
-              <Radio className="h-[15px] w-[15px]" strokeWidth={2} />
-              <span>Live</span>
+              <Search className="h-[21px] w-[21px]" strokeWidth={1.9} />
             </button>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-3.5">
+        {/* Discovery Category Pills */}
+        <div className="no-scrollbar pointer-events-auto flex items-center gap-2 overflow-x-auto px-4 pb-2 pt-1">
           <button
             type="button"
-            onClick={openNotifications}
-            aria-label="Notifications"
-            className="relative text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+            onClick={() => {
+              setFeedMode('discover');
+              setDiscoverCategory('for-you');
+              setActiveIndex(0);
+              setIsPlaying(true);
+              scrollToIndex(0, 'auto');
+            }}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[12.5px] leading-none transition-all duration-200 active:scale-95 ${
+              feedMode === 'discover' && discoverCategory === 'for-you'
+                ? 'border-[#FF7A1A] bg-[#FF7A1A]/35 font-semibold text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
+                : 'border-white/[0.16] bg-[#141418]/70 font-medium text-[#F0F0F4] backdrop-blur-md hover:border-white/30'
+            }`}
           >
-            <Bell className="h-[21px] w-[21px]" strokeWidth={1.9} />
-            {unreadNotificationsCount > 0 && (
-              <span className="absolute -right-[1px] -top-[1px] h-[7px] w-[7px] rounded-full bg-[#FF7A1A] shadow-[0_0_8px_rgba(255,122,26,0.9)]" />
-            )}
+            For You
           </button>
           <button
             type="button"
-            onClick={() => onNavigate('explore')}
-            aria-label="Search music"
-            className="text-white/95 transition-opacity hover:opacity-80 active:scale-95"
+            onClick={() => {
+              setFeedMode('discover');
+              setDiscoverCategory('trending');
+              setActiveIndex(0);
+              setIsPlaying(true);
+              scrollToIndex(0, 'auto');
+            }}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] leading-none transition-all duration-200 active:scale-95 ${
+              feedMode === 'discover' && discoverCategory === 'trending'
+                ? 'border-[#FF7A1A] bg-[#FF7A1A]/35 font-semibold text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
+                : 'border-white/[0.16] bg-[#141418]/70 font-medium text-[#F0F0F4] backdrop-blur-md hover:border-white/30'
+            }`}
           >
-            <Search className="h-[21px] w-[21px]" strokeWidth={1.9} />
+            <Flame className="h-3.5 w-3.5" strokeWidth={2} />
+            <span>Trending</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFeedMode('discover');
+              setDiscoverCategory('new-releases');
+              setActiveIndex(0);
+              setIsPlaying(true);
+              scrollToIndex(0, 'auto');
+            }}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] leading-none transition-all duration-200 active:scale-95 ${
+              feedMode === 'discover' && discoverCategory === 'new-releases'
+                ? 'border-[#FF7A1A] bg-[#FF7A1A]/35 font-semibold text-white shadow-[0_0_12px_rgba(255,107,26,0.22)]'
+                : 'border-white/[0.16] bg-[#141418]/70 font-medium text-[#F0F0F4] backdrop-blur-md hover:border-white/30'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
+            <span>New Releases</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('live')}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.16] bg-[#141418]/70 px-3.5 py-1.5 text-[12.5px] font-medium leading-none text-[#F0F0F4] backdrop-blur-md transition-all duration-200 hover:border-white/30 active:scale-95"
+          >
+            <Radio className="h-3.5 w-3.5" strokeWidth={2} />
+            <span>Live</span>
           </button>
         </div>
       </header>
@@ -412,7 +502,7 @@ export function DiscoverPage({ onNavigate }: DiscoverPageProps) {
       ) : (
         /* Native CSS scroll-snap vertical feed with IntersectionObserver detection */
         <div
-          key={feedMode}
+          key={feedResetKey}
           ref={containerRef}
           className="plazza-feed-scroll plazza-feed-switch h-full w-full"
         >
