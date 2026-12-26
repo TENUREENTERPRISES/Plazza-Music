@@ -136,6 +136,19 @@ function buildSvgPath(xs: Float32Array, ys: Float32Array): string {
   return d;
 }
 
+function buildStaticPath(pts: readonly Pt[]): string {
+  const xs = new Float32Array(pts.length);
+  const ys = new Float32Array(pts.length);
+  for (let i = 0; i < pts.length; i += 1) {
+    xs[i] = pts[i][0];
+    ys[i] = pts[i][1];
+  }
+  return buildSvgPath(xs, ys);
+}
+
+const STATIC_PRIMARY_D = buildStaticPath(TARGET_PRIMARY);
+const STATIC_SECONDARY_D = buildStaticPath(TARGET_SECONDARY);
+
 export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
   const [isExiting, setIsExiting] = useState(false);
 
@@ -153,11 +166,11 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
 
     const exitTimer = window.setTimeout(
       () => setIsExiting(true),
-      reducedMotion ? 600 : 1740,
+      reducedMotion ? 600 : 2240,
     );
     const doneTimer = window.setTimeout(
       onComplete,
-      reducedMotion ? 900 : 2100,
+      reducedMotion ? 900 : 2500,
     );
 
     if (reducedMotion) {
@@ -179,7 +192,7 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
       const elapsed = now - start;
       const sec = elapsed / 1000;
 
-      if (elapsed >= 1380) {
+      if (elapsed >= 1560) {
         if (primaryGlowRef.current) primaryGlowRef.current.setAttribute('opacity', '0');
         if (primaryCoreRef.current) primaryCoreRef.current.setAttribute('opacity', '0');
         if (secondaryGlowRef.current) secondaryGlowRef.current.setAttribute('opacity', '0');
@@ -189,26 +202,26 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
         return;
       }
 
-      // 1. Line expansion (0.14s – 0.30s)
-      const appearT = clamp01((sec - 0.14) / 0.16);
+      // 1. Line expansion (0.30s – 0.48s) after pure black opening (0.0s – 0.30s)
+      const appearT = clamp01((sec - 0.3) / 0.18);
       const halfSpan = easeOutCubic(appearT) * (VIEW_W * 0.5);
-      const lineOpacity = clamp01((sec - 0.14) / 0.08);
+      const lineOpacity = clamp01((sec - 0.3) / 0.08);
 
-      // 2. Waveform build (0.30s – 0.58s) & peak pulse (0.58s – 0.82s)
-      const buildT = easeOutCubic(clamp01((sec - 0.3) / 0.28));
-      const peakRise = Math.sin(clamp01((sec - 0.52) / 0.34) * Math.PI);
+      // 2. Waveform build & pulsing (0.44s – 0.88s)
+      const buildT = easeOutCubic(clamp01((sec - 0.44) / 0.32));
+      const peakRise = Math.sin(clamp01((sec - 0.56) / 0.34) * Math.PI);
       const baseAmp =
         appearT * 2.5 + buildT * 33.5 + peakRise * peakRise * 32;
 
-      // 3. Morph into exact logo contour (0.80s – 1.16s)
-      const morphRaw = clamp01((sec - 0.8) / 0.36);
+      // 3. Morph smoothly into exact logo contour (0.80s – 1.44s)
+      const morphRaw = clamp01((sec - 0.8) / 0.64);
       const morph = easeInOutCubic(morphRaw);
 
-      // 4. Dissolve SVG strokes cleanly into exact raster icon (1.12s – 1.38s)
-      const strokeFadeOut = 1 - easeInOutCubic(clamp01((sec - 1.12) / 0.26));
+      // 4. Dissolve SVG wireframe strokes cleanly into exact transparent icon (1.28s – 1.54s)
+      const strokeFadeOut = 1 - easeInOutCubic(clamp01((sec - 1.28) / 0.26));
       const primaryOp = lineOpacity * strokeFadeOut;
 
-      const secondaryIn = easeOutCubic(clamp01((sec - 0.42) / 0.22));
+      const secondaryIn = easeOutCubic(clamp01((sec - 0.46) / 0.22));
       const secondaryPeak = 0.28 + secondaryIn * 0.42 + peakRise * 0.26;
       const secondaryOp = secondaryPeak * strokeFadeOut;
 
@@ -279,18 +292,18 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
         );
       }
 
-      // Luminous center spark during initial horizontal line expansion (0.14s – 0.36s)
+      // Luminous center spark during initial horizontal line expansion (0.30s – 0.52s)
       if (centerSparkRef.current) {
-        const sparkIn = clamp01((sec - 0.14) / 0.08);
-        const sparkOut = 1 - clamp01((sec - 0.28) / 0.16);
+        const sparkIn = clamp01((sec - 0.3) / 0.08);
+        const sparkOut = 1 - clamp01((sec - 0.42) / 0.14);
         const sparkOp = sparkIn * sparkOut;
         centerSparkRef.current.setAttribute('opacity', sparkOp.toFixed(3));
         centerSparkRef.current.setAttribute('r', (3 + sparkIn * 4.5).toFixed(2));
       }
 
-      // Subtle vertical energy glow lines during peak pulse (0.55s – 0.85s)
+      // Subtle vertical energy glow lines during peak pulse (0.58s – 0.88s)
       if (peakRaysRef.current) {
-        const rayEnv = Math.sin(clamp01((sec - 0.54) / 0.32) * Math.PI);
+        const rayEnv = Math.sin(clamp01((sec - 0.58) / 0.3) * Math.PI);
         peakRaysRef.current.setAttribute(
           'opacity',
           (rayEnv * rayEnv * 0.42).toFixed(3),
@@ -353,37 +366,22 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
             }}
           />
 
-          {/* Exact PLAZZA music-note icon (aligned precisely to x=138.5..254.5, y=72..188) */}
-          <div className="plazza-splash-logo-reveal absolute left-[35.24%] top-[27.69%] z-20 h-[44.62%] w-[29.52%] overflow-visible">
+          {/* Exact PLAZZA music-note icon floating directly on pure black (zero container box) */}
+          <div className="plazza-splash-logo-reveal absolute left-[35.24%] top-[27.69%] z-20 h-[44.62%] w-[29.52%] bg-transparent">
             <img
               src="/images/plazza-icon.png"
               alt=""
               draggable={false}
-              className="h-full w-full object-contain [filter:drop-shadow(0_0_22px_rgba(255,107,26,0.5))]"
+              className="h-full w-full object-contain [filter:drop-shadow(0_0_22px_rgba(255,107,26,0.52))]"
             />
 
-            {/* Masked diagonal metallic orange-white specular reflection */}
-            <div
-              className="pointer-events-none absolute inset-0 overflow-hidden"
-              style={{
-                maskImage: "url('/images/plazza-icon.png')",
-                WebkitMaskImage: "url('/images/plazza-icon.png')",
-                maskSize: 'contain',
-                WebkitMaskSize: 'contain',
-                maskRepeat: 'no-repeat',
-                WebkitMaskRepeat: 'no-repeat',
-                maskPosition: 'center',
-                WebkitMaskPosition: 'center',
-              }}
-            >
-              <div
-                className="plazza-splash-metallic-sheen absolute -inset-y-6 left-0 w-[56%]"
-                style={{
-                  background:
-                    'linear-gradient(90deg, rgba(255,140,66,0) 0%, rgba(255,186,120,0.55) 45%, rgba(255,244,230,0.82) 55%, rgba(255,120,40,0.28) 70%, rgba(255,107,26,0) 100%)',
-                }}
-              />
-            </div>
+            {/* Alpha-locked metallic orange specular pulse (zero rectangular mask container) */}
+            <img
+              src="/images/plazza-icon.png"
+              alt=""
+              draggable={false}
+              className="plazza-splash-metallic-pulse pointer-events-none absolute inset-0 h-full w-full object-contain mix-blend-screen [filter:brightness(1.45)_saturate(1.2)]"
+            />
           </div>
 
           {/* Fluid audio-reactive SVG waveform that morphs into the exact icon silhouette */}
@@ -435,6 +433,17 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
                 <stop offset="40%" stopColor="#FF9E4F" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#FF6B1A" stopOpacity="0" />
               </radialGradient>
+              <linearGradient
+                id="plazzaMetallicStreakGrad"
+                x1="0%"
+                y1="100%"
+                x2="100%"
+                y2="0%"
+              >
+                <stop offset="0%" stopColor="#FF6B1A" stopOpacity="0.2" />
+                <stop offset="50%" stopColor="#FFA95C" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#FFF6E8" stopOpacity="1" />
+              </linearGradient>
             </defs>
 
             {/* Subtle vertical energy rays at peak pulse */}
@@ -500,6 +509,35 @@ export function MobileStartupSplash({ onComplete }: MobileStartupSplashProps) {
               r="3"
               fill="url(#plazzaSparkGrad)"
               opacity="0"
+            />
+
+            {/* Contour-locked metallic reflection ribbons traveling across the note (1.5s – 1.9s) */}
+            <path
+              d={STATIC_PRIMARY_D}
+              pathLength={100}
+              stroke="#FF6B1A"
+              strokeWidth="5.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="plazza-splash-metallic-streak-soft mix-blend-screen"
+            />
+            <path
+              d={STATIC_PRIMARY_D}
+              pathLength={100}
+              stroke="url(#plazzaMetallicStreakGrad)"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="plazza-splash-metallic-streak mix-blend-screen"
+            />
+            <path
+              d={STATIC_SECONDARY_D}
+              pathLength={100}
+              stroke="url(#plazzaMetallicStreakGrad)"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="plazza-splash-metallic-streak-soft mix-blend-screen"
             />
           </svg>
         </div>

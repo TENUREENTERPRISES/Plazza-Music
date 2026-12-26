@@ -142,7 +142,7 @@
 @keyframes plazzaSplashLogoReveal {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) scale(0.965);
+    transform: translate3d(0, 0, 0) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -150,20 +150,49 @@
   }
 }
 
-@keyframes plazzaSplashMetallicSheen {
+@keyframes plazzaSplashMetallicPulse {
   0% {
     opacity: 0;
-    transform: translate3d(-125%, 0, 0) rotate(18deg);
   }
-  20% {
-    opacity: 0.9;
+  45% {
+    opacity: 0.42;
   }
-  80% {
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes plazzaSplashMetallicStreak {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 110;
+  }
+  16% {
+    opacity: 0.95;
+  }
+  82% {
     opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: translate3d(210%, 0, 0) rotate(18deg);
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes plazzaSplashMetallicStreakSoft {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 110;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.46;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -30;
   }
 }
 
@@ -248,42 +277,54 @@
 }
 
 .plazza-splash-overlay {
-  animation: plazzaSplashExit 340ms cubic-bezier(0.4, 0, 0.2, 1) 1740ms both;
+  animation: plazzaSplashExit 260ms cubic-bezier(0.4, 0, 0.2, 1) 2240ms both;
   will-change: opacity;
 }
 
 .plazza-splash-stage {
-  animation: plazzaSplashStageExit 340ms cubic-bezier(0.4, 0, 0.2, 1) 1740ms both;
+  animation: plazzaSplashStageExit 260ms cubic-bezier(0.4, 0, 0.2, 1) 2240ms both;
   will-change: transform, opacity;
 }
 
 .plazza-splash-logo-reveal {
-  animation: plazzaSplashLogoReveal 340ms cubic-bezier(0.22, 1, 0.36, 1) 1040ms both;
+  animation: plazzaSplashLogoReveal 300ms cubic-bezier(0.22, 1, 0.36, 1) 1220ms both;
   will-change: transform, opacity;
 }
 
-.plazza-splash-metallic-sheen {
-  animation: plazzaSplashMetallicSheen 480ms cubic-bezier(0.25, 0.1, 0.25, 1) 1140ms both;
-  will-change: transform, opacity;
+.plazza-splash-metallic-pulse {
+  animation: plazzaSplashMetallicPulse 400ms cubic-bezier(0.25, 0.1, 0.25, 1) 1500ms both;
+  will-change: opacity;
+}
+
+.plazza-splash-metallic-streak {
+  stroke-dasharray: 24 110;
+  animation: plazzaSplashMetallicStreak 400ms cubic-bezier(0.22, 1, 0.36, 1) 1500ms both;
+  will-change: opacity;
+}
+
+.plazza-splash-metallic-streak-soft {
+  stroke-dasharray: 30 110;
+  animation: plazzaSplashMetallicStreakSoft 400ms cubic-bezier(0.22, 1, 0.36, 1) 1520ms both;
+  will-change: opacity;
 }
 
 .plazza-splash-aura {
-  animation: plazzaSplashAura 1550ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
+  animation: plazzaSplashAura 1900ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both;
   will-change: transform, opacity;
 }
 
 .plazza-splash-plazza {
-  animation: plazzaSplashPlazzaIn 300ms cubic-bezier(0.22, 1, 0.36, 1) 1240ms both;
+  animation: plazzaSplashPlazzaIn 220ms cubic-bezier(0.22, 1, 0.36, 1) 1900ms both;
   will-change: transform, opacity;
 }
 
 .plazza-splash-music {
-  animation: plazzaSplashMusicIn 280ms cubic-bezier(0.22, 1, 0.36, 1) 1360ms both;
+  animation: plazzaSplashMusicIn 220ms cubic-bezier(0.22, 1, 0.36, 1) 1980ms both;
   will-change: transform, opacity;
 }
 
 .plazza-splash-horizon {
-  animation: plazzaSplashHorizon 440ms cubic-bezier(0.22, 1, 0.36, 1) 1580ms both;
+  animation: plazzaSplashHorizon 360ms cubic-bezier(0.22, 1, 0.36, 1) 2120ms both;
   will-change: transform, opacity;
 }
 
@@ -308,7 +349,9 @@
   }
 
   .plazza-splash-wave-svg,
-  .plazza-splash-metallic-sheen,
+  .plazza-splash-metallic-pulse,
+  .plazza-splash-metallic-streak,
+  .plazza-splash-metallic-streak-soft,
   .plazza-splash-horizon {
     animation: none;
     opacity: 0;
