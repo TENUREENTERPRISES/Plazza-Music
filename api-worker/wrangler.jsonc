@@ -1,0 +1,15 @@
+{
+  "name": "plazza-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-26",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "plazza-db",
+      "database_id": "37eda6c9-d499-4e5c-9ca7-1ffddd29eee4"
+    }
+  ]
+}

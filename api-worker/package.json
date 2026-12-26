@@ -1,0 +1,14 @@
+{
+  "name": "plazza-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "bcryptjs": "^2.4.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250601.0",
+    "@types/bcryptjs": "^2.4.6",
+    "typescript": "^5.8.3"
+  }
+}
