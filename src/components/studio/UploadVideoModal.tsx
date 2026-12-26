@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { uploadMediaToR2 } from '../../lib/mediaStorage';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 import {
   detectMusicPlatform,
@@ -230,23 +231,7 @@ export function UploadVideoModal() {
     try {
       await ensureArtistProfile(user);
 
-      const safeName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '-');
-      const path = `${user.id}/${Date.now()}-${safeName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('plazza-videos')
-        .upload(path, videoFile, {
-          contentType: videoFile.type || 'video/webm',
-          upsert: true,
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data: pubData } = supabase.storage
-        .from('plazza-videos')
-        .getPublicUrl(path);
-
-      const publicUrl = pubData.publicUrl;
+      const publicUrl = await uploadMediaToR2(user.id, 'video', videoFile);
       const postId = `post-${Date.now()}`;
       const structuredTags = tags.map((label, idx) => ({
         label,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus, Loader2, X } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
+import { uploadMediaToR2 } from '../../lib/mediaStorage';
 import { usePlazzaData } from '../../context/PlazzaDataContext';
 
 const GENRE_OPTIONS = ['Pop', 'Indie', 'R&B', 'Rap', 'Rock', 'Acoustic', 'Electronic'];
@@ -93,41 +93,13 @@ export function EditProfileModal() {
     try {
       let finalAvatarUrl = currentArtist?.avatar_url || '/images/kairo-discover.jpg';
       if (avatarFile) {
-        const ext = avatarFile.name.split('.').pop() || 'jpg';
-        const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('plazza-videos')
-          .upload(path, avatarFile, {
-            contentType: avatarFile.type || 'image/jpeg',
-            upsert: true,
-          });
-        if (uploadError) throw uploadError;
-        const { data: pubData } = supabase.storage
-          .from('plazza-videos')
-          .getPublicUrl(path);
-        finalAvatarUrl = pubData.publicUrl;
+        finalAvatarUrl = await uploadMediaToR2(user.id, 'avatar', avatarFile);
       }
 
       let finalBannerUrl = bannerUrl || '/images/live-concert.jpg';
       if (bannerFile) {
-        const rawExt = bannerFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const safeExt = /^[a-z0-9]+$/.test(rawExt) ? rawExt : 'jpg';
-        const path = `${user.id}/banner-${Date.now()}.${safeExt}`;
-        const mime =
-          bannerFile.type && bannerFile.type.startsWith('image/')
-            ? bannerFile.type
-            : 'image/jpeg';
-        const { error: uploadError } = await supabase.storage
-          .from('plazza-videos')
-          .upload(path, bannerFile, {
-            contentType: mime,
-            upsert: true,
-          });
-        if (uploadError) throw uploadError;
-        const { data: pubData } = supabase.storage
-          .from('plazza-videos')
-          .getPublicUrl(path);
-        finalBannerUrl = `${pubData.publicUrl}?v=${Date.now()}`;
+        const uploadedBannerUrl = await uploadMediaToR2(user.id, 'banner', bannerFile);
+        finalBannerUrl = `${uploadedBannerUrl}?v=${Date.now()}`;
       }
 
       const formattedHandle = handle.trim().startsWith('@')

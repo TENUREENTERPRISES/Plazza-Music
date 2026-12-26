@@ -1,0 +1,18 @@
+{
+  "name": "plazza-media",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-26",
+  "observability": {
+    "enabled": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "plazza-media"
+    }
+  ],
+  "vars": {
+    "SUPABASE_URL": "https://fxlmrdseokthmkeoiccd.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_lFT7b8GJfAR3cwGpZ0A-jg_bfUEJUI-"
+  }
+}
