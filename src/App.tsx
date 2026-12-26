@@ -32,6 +32,7 @@ import { LivePage } from './pages/LivePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { HallOfFamePage } from './pages/HallOfFamePage';
+import { MobileStartupSplash } from './components/ui/MobileStartupSplash';
 import { getProfileSetupStatus } from './lib/profileSetup';
 
 function useIsDesktop() {
@@ -60,6 +61,9 @@ function pauseAllVideos() {
 
 export function App() {
   const isDesktop = useIsDesktop();
+  const [showMobileSplash, setShowMobileSplash] = useState<boolean>(
+    () => !isDesktop,
+  );
   const {
     user,
     currentArtist,
@@ -444,6 +448,9 @@ export function App() {
       <ReportContentModal />
       <ShareVideoModal />
       <BackgroundPlaylistPlayer />
+      {!isDesktop && showMobileSplash && (
+        <MobileStartupSplash onComplete={() => setShowMobileSplash(false)} />
+      )}
     </>
   );
 }
